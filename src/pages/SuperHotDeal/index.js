@@ -29,6 +29,26 @@ function SuperHotDeal() {
       const flashSaleActiceArray = eventsRes.filter((f) => f.active);
       const flashSaleActice = flashSaleActiceArray[0];
 
+      let eventStarted = true;
+      let eventEnded = false;
+
+      if (flashSaleActice) {
+        const now = new Date();
+        const start = flashSaleActice.startDate
+          ? new Date(flashSaleActice.startDate)
+          : null;
+        const end = flashSaleActice.endDate
+          ? new Date(flashSaleActice.endDate)
+          : null;
+
+        if (start) eventStarted = now >= start;
+        if (end) eventEnded = now >= end;
+      }
+
+      const isFlashSaleUpcoming = !!flashSaleActice && !eventStarted;
+      const isFlashSaleActive =
+        !!flashSaleActice && eventStarted && !eventEnded;
+
       const list = Array.isArray(res)
         ? res
         : Array.isArray(res.data)
@@ -43,14 +63,13 @@ function SuperHotDeal() {
         const isInFlashSale =
           flashSaleActice?.productIds?.includes(productId) ?? false;
 
-        const effectiveDiscount = product
-          ? isInFlashSale
+        const effectiveDiscount =
+          isInFlashSale && isFlashSaleActive
             ? Math.max(
                 product.percentDiscount || 0,
                 flashSaleActice.discountPercent,
               )
-            : product.percentDiscount || 0
-          : 0;
+            : product.percentDiscount || 0;
 
         return {
           id: productId,
@@ -62,6 +81,7 @@ function SuperHotDeal() {
           price: product?.price || 0,
           urlImages: product?.urlImages || [],
           percentDiscount: effectiveDiscount,
+          isFlashSaleUpcoming: isInFlashSale && isFlashSaleUpcoming,
         };
       });
 
