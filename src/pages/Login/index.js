@@ -186,9 +186,9 @@ function Login() {
                     disabled={isLoading}
                   >
                     {showPassword ? (
-                      <FontAwesomeIcon icon={faEyeSlash} />
-                    ) : (
                       <FontAwesomeIcon icon={faEye} />
+                    ) : (
+                      <FontAwesomeIcon icon={faEyeSlash} />
                     )}
                   </button>
                 )}

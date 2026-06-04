@@ -157,9 +157,9 @@ function Register() {
                   disabled={isLoading}
                 >
                   {showPassword ? (
-                    <FontAwesomeIcon icon={faEyeSlash} />
-                  ) : (
                     <FontAwesomeIcon icon={faEye} />
+                  ) : (
+                    <FontAwesomeIcon icon={faEyeSlash} />
                   )}
                 </button>
               </div>
