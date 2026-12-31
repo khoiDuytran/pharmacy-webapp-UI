@@ -1,151 +1,147 @@
-// PaymentResult/index.js
-import { useLocation, useSearchParams, Link } from "react-router-dom";
-import classNames from "classnames/bind";
-import styles from "./PaymentResult.module.scss";
-import { useEffect, useState } from "react";
-import { updatePaymentStatus } from "../../../services/orderService";
-import { removeProductFromCart } from "../../../services/cartService";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Button, Descriptions, Result, Spin } from "antd";
 
-const cx = classNames.bind(styles);
+import { completePayment } from "../../../services/checkout";
+import { formatPrice } from "../../../utils/pricing";
 
-function PaymentResult() {
-  const { state } = useLocation();
-  const [searchParams] = useSearchParams();
-  const [billId, setBillId] = useState("");
+const shortId = (id) => id?.slice(-8) || "—";
 
-  // COD: nhận qua navigate state
-  // VNPay: BE redirect về kèm query params
-  const isVnpay = searchParams.get("vnp_ResponseCode") !== null;
+const homeButton = (
+  <Link key="home" to="/">
+    <Button>Về trang chủ</Button>
+  </Link>
+);
+const ordersButton = (
+  <Link key="orders" to="/profile/don-hang">
+    <Button type="primary">Xem đơn hàng</Button>
+  </Link>
+);
 
-  const vnpaySuccess = searchParams.get("vnp_ResponseCode") === "00";
-  const vnpayAmount = searchParams.get("vnp_Amount");
-  const vnpayBank = searchParams.get("vnp_BankCode");
-  const vnpayTxNo = searchParams.get("vnp_TransactionNo");
+function Success({ rows }) {
+  return (
+    <Result
+      status="success"
+      title="Đặt hàng thành công!"
+      subTitle="Cảm ơn bạn đã mua hàng. Đơn hàng đang được xử lý."
+      extra={[homeButton, ordersButton]}
+    >
+      <Descriptions
+        column={1}
+        items={rows.map(([label, children]) => ({
+          key: label,
+          label,
+          children,
+        }))}
+      />
+    </Result>
+  );
+}
 
-  // COD data từ state
-  const codData = state?.data;
+// VNPay đưa khách về đây kèm các tham số vnp_*
+function VnpayResult({ params }) {
+  const isPaid = params.get("vnp_ResponseCode") === "00";
+  const [status, setStatus] = useState("loading"); // loading | done | error
+  const [billId, setBillId] = useState(null);
 
-  const isSuccess = isVnpay ? vnpaySuccess : !!codData;
+  const complete = useCallback(async () => {
+    setStatus("loading");
+    try {
+      const id = await completePayment();
+      if (id) setBillId(id);
+      setStatus("done");
+    } catch (error) {
+      console.error("Không ghi nhận được thanh toán", error);
+      setStatus("error");
+    }
+  }, []);
 
   useEffect(() => {
-    if (!isVnpay || !isSuccess) return;
+    if (isPaid) complete();
+  }, [isPaid, complete]);
 
-    // Lấy thẳng từ sessionStorage, không dùng state
-    const id = sessionStorage.getItem("billId");
-    if (!id) {
-      console.error("Bill ID not found in sessionStorage");
-      return;
-    }
+  if (!isPaid) {
+    return (
+      <Result
+        status="error"
+        title="Thanh toán chưa thành công"
+        subTitle="Các sản phẩm bạn chọn vẫn được giữ, bạn có thể đặt lại."
+        extra={[
+          homeButton,
+          <Link key="retry" to="/payment">
+            <Button type="primary">Thử lại</Button>
+          </Link>,
+        ]}
+      />
+    );
+  }
 
-    setBillId(id); // chỉ để hiển thị UI
+  if (status === "loading") {
+    return <Result icon={<Spin size="large" />} title="Đang ghi nhận thanh toán" />;
+  }
 
-    const run = async () => {
-      try {
-        // Cập nhật payment status
-        await updatePaymentStatus(id);
-        console.log("Payment status updated for order:", id);
-
-        // Xóa sản phẩm khỏi giỏ hàng
-        const selectedProducts = JSON.parse(
-          localStorage.getItem("selectedProducts") || "[]",
-        );
-        for (const p of selectedProducts) {
-          await removeProductFromCart(p.id);
-        }
-        console.log("Order finalized successfully");
-
-        // Cleanup
-        localStorage.removeItem("selectedProducts");
-        sessionStorage.removeItem("billId");
-        window.dispatchEvent(new Event("cart-updated"));
-      } catch (error) {
-        console.error("Failed to finalize order:", error);
-      }
-    };
-
-    run();
-  }, [isVnpay, isSuccess]);
+  if (status === "error") {
+    return (
+      <Result
+        status="warning"
+        title="Chưa ghi nhận được thanh toán"
+        subTitle="VNPay đã báo giao dịch thành công, bạn không cần trả tiền lại. Hãy thử ghi nhận lại, nếu vẫn lỗi vui lòng liên hệ nhà thuốc."
+        extra={[
+          homeButton,
+          <Button key="retry" type="primary" onClick={complete}>
+            Thử lại
+          </Button>,
+        ]}
+      />
+    );
+  }
 
   return (
-    <div className={cx("wrapper")}>
-      {!isSuccess ? (
-        <>
-          <div className={cx("icon-fail")}>✕</div>
-          <h2 className={cx("title", "fail")}>
-            {isVnpay ? "Thanh toán thất bại!" : "Không có dữ liệu đơn hàng."}
-          </h2>
-          <Link to="/" className={cx("btn-home")}>
-            Về trang chủ
-          </Link>
-        </>
-      ) : (
-        <>
-          <div className={cx("icon-success")}>✓</div>
-          <h2 className={cx("title")}>Đặt hàng thành công!</h2>
-          <p className={cx("subtitle")}>
-            Cảm ơn bạn đã mua hàng. Đơn hàng đang được xử lý.
-          </p>
+    <Success
+      rows={[
+        ["Mã đơn hàng", shortId(billId)],
+        ["Mã giao dịch", params.get("vnp_TransactionNo") || "—"],
+        ["Ngân hàng", params.get("vnp_BankCode") || "—"],
+        // VNPay trả số tiền nhân 100
+        ["Tổng tiền", formatPrice(Number(params.get("vnp_Amount")) / 100)],
+        ["Trạng thái", "Đã thanh toán"],
+      ]}
+    />
+  );
+}
 
-          <div className={cx("detail")}>
-            {isVnpay ? (
-              // VNPay fields
-              <>
-                <div className={cx("row")}>
-                  <span>Mã đơn hàng</span>
-                  <span>{billId ? billId.slice(-8) : "—"}</span>
-                </div>
-                <div className={cx("row")}>
-                  <span>Mã giao dịch</span>
-                  <span>{vnpayTxNo || "—"}</span>
-                </div>
-                <div className={cx("row")}>
-                  <span>Ngân hàng</span>
-                  <span>{vnpayBank || "—"}</span>
-                </div>
-                <div className={cx("row", "row-total")}>
-                  <span>Tổng tiền</span>
-                  {/* VNPay trả amount * 100 */}
-                  <span>
-                    {vnpayAmount
-                      ? (Number(vnpayAmount) / 100).toLocaleString("vi-VN")
-                      : "—"}
-                    ₫
-                  </span>
-                </div>
-                <div className={cx("row")}>
-                  <span>Trạng thái</span>
-                  <span>Thanh toán thành công</span>
-                </div>
-              </>
-            ) : (
-              // COD fields
-              <>
-                <div className={cx("row")}>
-                  <span>Mã đơn hàng</span>
-                  <span>{codData?.billId?.slice(-8) || "—"}</span>
-                </div>
-                <div className={cx("row", "row-total")}>
-                  <span>Tổng tiền</span>
-                  <span>{codData?.totalAmount?.toLocaleString("vi-VN")}₫</span>
-                </div>
-                <div className={cx("row")}>
-                  <span>Trạng thái</span>
-                  <span>{codData?.paymentStatusText || "Chờ xác nhận"}</span>
-                </div>
-              </>
-            )}
-          </div>
+function PaymentResult() {
+  const order = useLocation().state?.order;
+  const [params] = useSearchParams();
 
-          <div className={cx("actions")}>
-            <Link to="/" className={cx("btn-home")}>
-              Về trang chủ
-            </Link>
-            <Link to="/profile/don-hang" className={cx("btn-orders")}>
-              Xem đơn hàng
-            </Link>
-          </div>
-        </>
-      )}
+  const renderResult = () => {
+    if (params.has("vnp_ResponseCode")) return <VnpayResult params={params} />;
+    if (!order) {
+      return (
+        <Result
+          status="info"
+          title="Không có đơn hàng nào để hiển thị"
+          extra={[homeButton, ordersButton]}
+        />
+      );
+    }
+    return (
+      <Success
+        rows={[
+          ["Mã đơn hàng", shortId(order.billId)],
+          [
+            "Tổng tiền",
+            order.totalAmount == null ? "—" : formatPrice(order.totalAmount),
+          ],
+          ["Trạng thái", "Chờ xác nhận"],
+        ]}
+      />
+    );
+  };
+
+  return (
+    <div style={{ width: "100%", maxWidth: 640, margin: "20px auto" }}>
+      {renderResult()}
     </div>
   );
 }

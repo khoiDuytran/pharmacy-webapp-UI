@@ -1,669 +1,291 @@
-import { useState, useEffect, useContext } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faAngleRight, faLocationDot } from "@fortawesome/free-solid-svg-icons";
-import classNames from "classnames/bind";
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import classNames from "classnames/bind";
+import {
+  Breadcrumb,
+  Button,
+  Card,
+  Empty,
+  Input,
+  Modal,
+  Radio,
+  Result,
+  Skeleton,
+  Tag,
+} from "antd";
 
 import styles from "./Payment.module.scss";
-import { getAllShippingAddresses } from "../../services/userService";
-import { buyNow, checkOut } from "../../services/paymentService";
 import cash from "../../assets/images/paymentMethod/cash.png";
 import vnpay from "../../assets/images/paymentMethod/vnpay.jpg";
+import AddressFormModal from "../../components/AddressFormModal";
+import Price from "../../components/Price";
 import { ToastContext } from "../../contexts/ToastProvider";
-import { addShippingAddress } from "../../services/userService";
-import useDebounce from "../../hooks/useDebounce";
+import useAddresses from "../../hooks/useAddresses";
 import { useCatalog } from "../../hooks/useCatalog";
-import { getSalePrice } from "../../utils/pricing";
+import {
+  getCheckout,
+  PAYMENT_METHOD,
+  placeOrder,
+} from "../../services/checkout";
+import { formatPrice, getSalePrice } from "../../utils/pricing";
 import { CATALOG } from "../../utils/queryClient";
+import { isLoggedIn } from "../../utils/session";
 
 const cx = classNames.bind(styles);
 
-const CITIES = [
-  "Hà Nội",
-  "TP. Hồ Chí Minh",
-  "Hải Phòng",
-  "Đà Nẵng",
-  "Cần Thơ",
-  "Hà Giang",
-  "Ninh Bình",
-  "Thái Bình",
-  "Nam Định",
-  "Vĩnh Phúc",
+const METHODS = [
+  {
+    value: PAYMENT_METHOD.COD,
+    icon: cash,
+    label: "Thanh toán khi nhận hàng",
+  },
+  { value: PAYMENT_METHOD.VNPAY, icon: vnpay, label: "VNPay QR" },
 ];
 
-const DISTRICTS = [
-  "Quận Hai Bà Trưng",
-  "Quận Ba Đình",
-  "Quận Hoàn Kiếm",
-  "Quận Cầu Giấy",
-  "Quận Thanh Xuân",
-  "Quận Đống Đa",
-  "Quận Nam Từ Liêm",
-  "Quận Bắc Từ Liêm",
-  "Quận Hà Đông",
-  "Quận Hoàng Mai",
-];
-
-const EMPTY_FORM = {
-  recipientName: "",
-  numPhone: "",
-  addressLine: "",
-  district: "",
-  city: "",
-};
-
-const VALIDATORS = {
-  recipientName: {
-    regex: /[^a-zA-ZÀ-ỹ\s]/,
-    message: "Tên người nhận chỉ được chứa chữ cái và khoảng trắng",
-  },
-  numPhone: {
-    regex: /[^0-9]/,
-    message: "Số điện thoại chỉ được chứa số",
-  },
-};
+function AddressText({ address }) {
+  return (
+    <div>
+      <div className={cx("address-name")}>
+        <strong>{address.recipientName}</strong>
+        <span>{address.numPhone}</span>
+        {address.isDefault && <Tag color="success">Mặc định</Tag>}
+      </div>
+      <div className={cx("address-line")}>
+        {address.addressLine}, {address.district}, {address.city}
+      </div>
+    </div>
+  );
+}
 
 function Payment() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const isBuyNow = location.state?.isBuyNow || false;
   const queryClient = useQueryClient();
+  const { toast } = useContext(ToastContext);
   const { products: catalog } = useCatalog();
+  const book = useAddresses();
+
+  const [checkout] = useState(getCheckout);
+  const [chosenId, setChosenId] = useState(null);
+  const [modal, setModal] = useState(null); // null | "pick" | "add"
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHOD.COD);
+  const [note, setNote] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   // Giá có thể đã đổi từ lúc chọn (hết/bắt đầu flash sale) nên lấy lại giá mới
-  const selectedProducts = (
-    JSON.parse(localStorage.getItem("selectedProducts")) || []
-  ).map((item) => {
+  const items = (checkout?.items || []).map((item) => {
     const latest = catalog.find((p) => p.id === item.id);
     return latest
-      ? {
-          ...item,
-          price: latest.price,
-          percentDiscount: latest.percentDiscount,
-        }
+      ? { ...item, price: latest.price, percentDiscount: latest.percentDiscount }
       : item;
   });
+  const total = items.reduce((sum, i) => sum + getSalePrice(i) * i.quantity, 0);
 
-  const [addresses, setAddresses] = useState([]);
-  const [selectedAddress, setSelectedAddress] = useState(null);
-  const [showAddressPicker, setShowAddressPicker] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState(1); // "cod" | "vnpay"
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [note, setNote] = useState("");
-  const [fieldWarnings, setFieldWarnings] = useState({
-    recipientName: "",
-    numPhone: "",
-  });
-  const [formData, setFormData] = useState(EMPTY_FORM);
-  const [formMode, setFormMode] = useState(null);
-  const { toast } = useContext(ToastContext);
+  const address =
+    book.addresses.find((a) => a.id === chosenId) ||
+    book.addresses.find((a) => a.isDefault);
 
-  // Load danh sách địa chỉ
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await getAllShippingAddresses();
-        const list = res || [];
-        setAddresses(list);
-        // Chọn địa chỉ mặc định
-        const defaultAddr = list.find((a) => a.isDefault) || list[0] || null;
-        setSelectedAddress(defaultAddr);
-      } catch (e) {
-        console.error("Failed to load addresses", e);
-      }
-    };
-    load();
-  }, []);
-
-  const debouncedName = useDebounce(formData.recipientName, 100);
-  const debouncedPhone = useDebounce(formData.numPhone, 100);
-
-  useEffect(() => {
-    if (!debouncedName) {
-      setFieldWarnings((p) => ({ ...p, recipientName: "" }));
-      return;
-    }
-    setFieldWarnings((p) => ({
-      ...p,
-      recipientName: VALIDATORS.recipientName.regex.test(debouncedName)
-        ? VALIDATORS.recipientName.message
-        : "",
-    }));
-  }, [debouncedName]);
-
-  useEffect(() => {
-    if (!debouncedPhone) {
-      setFieldWarnings((p) => ({ ...p, numPhone: "" }));
-      return;
-    }
-    setFieldWarnings((p) => ({
-      ...p,
-      numPhone: VALIDATORS.numPhone.regex.test(debouncedPhone)
-        ? VALIDATORS.numPhone.message
-        : "",
-    }));
-  }, [debouncedPhone]);
-
-  const hasWarnings = Object.values(fieldWarnings).some((w) => !!w);
-
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+  const handleSaveAddress = async (values) => {
+    const id = await book.save(values);
+    if (id) setChosenId(id);
   };
 
-  const openAddForm = () => {
-    setFormData(EMPTY_FORM);
-    setFormMode("add");
-  };
-
-  const handleCancel = () => {
-    setFormMode(null);
-    setFormData(EMPTY_FORM);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const { recipientName, numPhone, addressLine, district, city } = formData;
-    if (!recipientName || !numPhone || !addressLine || !district || !city)
-      return;
-
-    try {
-      if (formMode === "add") {
-        const res = await addShippingAddress(formData);
-        const added = res?.data || res || { ...formData, id: Date.now() };
-        setAddresses((prev) => [...prev, added]);
-        toast.success("Thêm địa chỉ mới thành công!");
-      }
-      handleCancel();
-    } catch (err) {
-      console.error("Error saving address", err);
-      toast.error("Có lỗi xảy ra, vui lòng thử lại.");
-    }
-  };
-
-  // Tính tiền
-  const subtotal = selectedProducts.reduce(
-    (sum, p) => sum + getSalePrice(p) * p.quantity,
-    0,
-  );
-  const shippingFee = 0;
-  const total = subtotal + shippingFee;
-
-  // Đặt hàng xong thì tồn kho trong cache không còn đúng
-  const refreshStock = () => {
-    queryClient.invalidateQueries({ queryKey: [CATALOG, "products"] });
-    queryClient.invalidateQueries({ queryKey: ["product"] });
-  };
-
-  // Đặt hàng
-  const handleCheckOut = async () => {
-    if (!selectedAddress) {
-      toast.warning("Vui lòng chọn địa chỉ giao hàng.");
-      return;
-    }
+  const handleOrder = async () => {
     setIsSubmitting(true);
     try {
-      // products: { [productId]: quantity }
-      // const products = {};
-      // selectedProducts.forEach((p) => {
-      //   products[p.id] = p.quantity;
-      // });
-
-      const payload = {
-        // products,
-        shippingAddressId: selectedAddress.id,
-        paymentMethod, // 1 = COD, 2 = VNPay
+      const { paymentUrl, order } = await placeOrder({
+        shippingAddressId: address.id,
+        paymentMethod,
         note: note.trim(),
-      };
-
-      const res = await checkOut(payload);
-      refreshStock();
-      window.dispatchEvent(new Event("cart-updated"));
-      if (paymentMethod === 2 && res?.paymentUrl) {
-        sessionStorage.setItem("billId", res.billId);
-        window.location.href = res.paymentUrl;
-      } else if (paymentMethod === 1) {
-        localStorage.removeItem("selectedProducts");
-        navigate("/payment/result", { state: { data: res, paymentMethod } });
-      } else {
-        localStorage.removeItem("selectedProducts");
-        navigate("/");
-      }
-    } catch (e) {
-      console.error("Order failed", e);
-      toast.error("Đặt hàng thất bại, vui lòng thử lại.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleBuyNow = async () => {
-    if (!selectedAddress) {
-      toast.warning("Vui lòng chọn địa chỉ giao hàng.");
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      // const products: { [productId]: quantity }
-      const products = {};
-      selectedProducts.forEach((p) => {
-        products[p.id] = p.quantity;
       });
-
-      const payload = {
-        products,
-        shippingAddressId: selectedAddress.id,
-        paymentMethod, // 1 = COD, 2 = VNPay
-        note: note.trim(),
-      };
-
-      const res = await buyNow(payload);
-      refreshStock();
-      if (paymentMethod === 2 && res?.paymentUrl) {
-        sessionStorage.setItem("billId", res.billId);
-        window.location.href = res.paymentUrl;
-      } else if (paymentMethod === 1) {
-        localStorage.removeItem("selectedProducts");
-        navigate("/payment/result", { state: { data: res, paymentMethod } });
-      } else {
-        localStorage.removeItem("selectedProducts");
-        navigate("/");
+      if (paymentUrl) {
+        window.location.href = paymentUrl;
+        return; // giữ nút ở trạng thái chờ tới khi rời trang
       }
-    } catch (e) {
-      console.error("Order failed", e);
-      toast.error("Đặt hàng thất bại, vui lòng thử lại.");
-    } finally {
+      // Tồn kho trong cache không còn đúng
+      queryClient.invalidateQueries({ queryKey: [CATALOG, "products"] });
+      queryClient.invalidateQueries({ queryKey: ["product"] });
+      navigate("/payment/result", { state: { order }, replace: true });
+    } catch (error) {
+      console.error("Đặt hàng thất bại", error);
+      toast.error(
+        error.response?.data?.message ||
+          "Đặt hàng thất bại, vui lòng thử lại.",
+      );
       setIsSubmitting(false);
     }
   };
 
-  const handleCloseModal = () => {
-    setShowAddressPicker(false);
-    setFormMode(null);
+  if (items.length === 0) {
+    return (
+      <Empty
+        className={cx("message")}
+        description="Chưa có sản phẩm nào để thanh toán"
+      >
+        <Link to="/cart">
+          <Button type="primary">Về giỏ hàng</Button>
+        </Link>
+      </Empty>
+    );
+  }
+
+  if (!isLoggedIn()) {
+    return (
+      <Result
+        className={cx("message")}
+        status="info"
+        title="Đăng nhập để đặt hàng"
+        extra={
+          <Link to="/login">
+            <Button type="primary">Đăng nhập</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  const renderAddress = () => {
+    if (book.isLoading) return <Skeleton active title={false} />;
+    if (book.isError) {
+      return (
+        <div className={cx("address")}>
+          <span>Không tải được sổ địa chỉ.</span>
+          <Button onClick={() => book.refetch()}>Thử lại</Button>
+        </div>
+      );
+    }
+    if (!address) {
+      return (
+        <div className={cx("address")}>
+          <span>Bạn chưa có địa chỉ giao hàng.</span>
+          <Button type="primary" onClick={() => setModal("add")}>
+            Thêm địa chỉ
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <div className={cx("address")}>
+        <AddressText address={address} />
+        <Button onClick={() => setModal("pick")}>Thay đổi</Button>
+      </div>
+    );
   };
 
   return (
     <div className={cx("wrapper")}>
-      <div className={cx("header")}>
-        <Link to="/">TRANG CHỦ</Link>
-        <FontAwesomeIcon icon={faAngleRight} />
-        <Link to="/cart">GIỎ HÀNG</Link>
-        <FontAwesomeIcon icon={faAngleRight} />
-        HOÀN TẤT THANH TOÁN
-      </div>
+      <Breadcrumb
+        items={[
+          { title: <Link to="/">Trang chủ</Link> },
+          { title: <Link to="/cart">Giỏ hàng</Link> },
+          { title: "Thanh toán" },
+        ]}
+      />
 
       <div className={cx("container")}>
-        <div className={cx("products")}>
-          <div className={cx("products-header")}>
-            <span className={cx("col-product")}>Sản phẩm</span>
-            <span className={cx("col-price")}>Đơn giá</span>
-            <span className={cx("col-qty")}>Số lượng</span>
-            <span className={cx("col-total")}>Thành tiền</span>
-          </div>
+        <div className={cx("main")}>
+          <Card title="Địa chỉ nhận hàng">{renderAddress()}</Card>
 
-          {selectedProducts.length === 0 ? (
-            <p className={cx("empty")}>Không có sản phẩm nào được chọn.</p>
-          ) : (
-            selectedProducts.map((product) => (
-              <div key={product.id} className={cx("product-row")}>
-                <div className={cx("col-product")}>
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className={cx("product-img")}
-                  />
-                  <span className={cx("product-name")}>{product.name}</span>
+          <Card title={`Sản phẩm (${items.length})`}>
+            {items.map((item) => (
+              <div key={item.id} className={cx("product")}>
+                <img src={item.image} alt="" className={cx("product-img")} />
+                <div className={cx("product-body")}>
+                  <div className={cx("product-name")}>{item.name}</div>
+                  <Price item={item} />
                 </div>
-
-                <div className={cx("col-price")}>
-                  {product.percentDiscount > 0 && (
-                    <span className={cx("old-price")}>
-                      {product.price.toLocaleString("vi-VN")}₫
-                    </span>
-                  )}
-                  <div className={cx("price-row")}>
-                    <span className={cx("new-price")}>
-                      {getSalePrice(product).toLocaleString("vi-VN")}₫
-                    </span>
-                    {product.percentDiscount > 0 && (
-                      <span className={cx("discount-tag")}>
-                        -{product.percentDiscount}%
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className={cx("col-qty")}>{product.quantity}</div>
-
-                <div className={cx("col-total")}>
-                  {(getSalePrice(product) * product.quantity).toLocaleString(
-                    "vi-VN",
-                  )}
-                  ₫
+                <div className={cx("product-total")}>
+                  <span>x{item.quantity}</span>
+                  <strong>{formatPrice(getSalePrice(item) * item.quantity)}</strong>
                 </div>
               </div>
-            ))
-          )}
-
-          <div className={cx("note")}>
-            <div className={cx("note-title")}>Ghi chú:</div>
-            <textarea
-              placeholder="Nhập ghi chú cho đơn hàng (tùy chọn)"
+            ))}
+            <Input.TextArea
+              aria-label="Ghi chú cho đơn hàng"
+              placeholder="Ghi chú cho đơn hàng (không bắt buộc)"
+              autoSize={{ minRows: 2, maxRows: 5 }}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
-          </div>
+          </Card>
+        </div>
 
-          {/* Tổng tiền */}
-          <div className={cx("summary")}>
+        <div className={cx("side")}>
+          <Card title="Phương thức thanh toán">
+            <Radio.Group
+              className={cx("methods")}
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+            >
+              {METHODS.map((method) => (
+                <Radio key={method.value} value={method.value}>
+                  <span className={cx("method")}>
+                    <img src={method.icon} alt="" />
+                    {method.label}
+                  </span>
+                </Radio>
+              ))}
+            </Radio.Group>
+          </Card>
+
+          <Card title="Tổng đơn hàng">
             <div className={cx("summary-row")}>
-              <span>Tổng tiền hàng</span>
-              <span>{subtotal.toLocaleString("vi-VN")}₫</span>
+              <span>Tiền hàng</span>
+              <span>{formatPrice(total)}</span>
             </div>
             <div className={cx("summary-row")}>
               <span>Phí vận chuyển</span>
-              <span>0₫</span>
+              <span>Miễn phí</span>
             </div>
-            <div className={cx("summary-row", "summary-total")}>
+            <div className={cx("summary-row", "total")}>
               <span>Tổng thanh toán</span>
-              <span className={cx("total-amount")}>
-                {total.toLocaleString("vi-VN")}₫
-              </span>
+              <span className={cx("total-amount")}>{formatPrice(total)}</span>
             </div>
-          </div>
-        </div>
-
-        <div className={cx("bill-detail")}>
-          {/* Địa chỉ giao hàng */}
-          <div className={cx("section")}>
-            <div className={cx("section-title")}>
-              <FontAwesomeIcon
-                icon={faLocationDot}
-                className={cx("location-icon")}
-              />
-              Địa Chỉ Nhận Hàng
-            </div>
-
-            {selectedAddress ? (
-              <div className={cx("selected-address")}>
-                <div className={cx("address-info")}>
-                  <span className={cx("addr-name")}>
-                    {selectedAddress.recipientName}
-                  </span>
-                  <span className={cx("addr-phone")}>
-                    {selectedAddress.numPhone}
-                  </span>
-                  <span className={cx("addr-line")}>
-                    {selectedAddress.addressLine}, {selectedAddress.district},{" "}
-                    {selectedAddress.city}
-                  </span>
-                  {selectedAddress.isDefault && (
-                    <span className={cx("badge-default")}>Mặc định</span>
-                  )}
-                </div>
-                <button
-                  className={cx("btn-change")}
-                  onClick={() => setShowAddressPicker(true)}
-                >
-                  Thay Đổi
-                </button>
-              </div>
-            ) : (
-              <div className={cx("no-address")}>
-                <span>Chưa có địa chỉ giao hàng</span>
-                <button
-                  className={cx("btn-change")}
-                  onClick={() => setShowAddressPicker(true)}
-                >
-                  Chọn địa chỉ
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Phương thức thanh toán */}
-          <div className={cx("section")}>
-            <div className={cx("section-title")}>Phương Thức Thanh Toán</div>
-            <div className={cx("payment-methods")}>
-              <label
-                className={cx("method-option", {
-                  active: paymentMethod === 1,
-                })}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="cod"
-                  checked={paymentMethod === 1}
-                  onChange={() => setPaymentMethod(1)}
-                />
-                <img src={cash} alt="COD" className={cx("method-icon")} />
-                <span>Thanh toán khi nhận hàng</span>
-              </label>
-
-              <label
-                className={cx("method-option", {
-                  active: paymentMethod === 2,
-                })}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value="vnpay"
-                  checked={paymentMethod === 2}
-                  onChange={() => setPaymentMethod(2)}
-                />
-                <img src={vnpay} alt="VNPay" className={cx("method-icon")} />
-                <span>VNPay QR</span>
-              </label>
-            </div>
-            {paymentMethod === 1 && (
-              <p className={cx("method-note")}>Phí thu hộ: ₫0.</p>
-            )}
-          </div>
-
-          {/* Nút đặt hàng */}
-          <div className={cx("order-action")}>
-            <button
-              className={cx("btn-order")}
-              onClick={isBuyNow ? handleBuyNow : handleCheckOut}
-              disabled={isSubmitting || selectedProducts.length === 0}
+            <Button
+              type="primary"
+              size="large"
+              block
+              disabled={!address}
+              loading={isSubmitting}
+              onClick={handleOrder}
             >
-              {isSubmitting ? "Đang xử lý..." : "Đặt hàng"}
-            </button>
-          </div>
+              Đặt hàng
+            </Button>
+          </Card>
         </div>
       </div>
 
-      {/* Modal chọn địa chỉ */}
-      {showAddressPicker && (
-        <div
-          className={cx("modal-overlay")}
-          onClick={() => setShowAddressPicker(false)}
+      <Modal
+        open={modal === "pick"}
+        title="Chọn địa chỉ nhận hàng"
+        onCancel={() => setModal(null)}
+        footer={[
+          <Button key="add" onClick={() => setModal("add")}>
+            Thêm địa chỉ mới
+          </Button>,
+          <Button key="ok" type="primary" onClick={() => setModal(null)}>
+            Xác nhận
+          </Button>,
+        ]}
+      >
+        <Radio.Group
+          className={cx("address-options")}
+          value={address?.id}
+          onChange={(e) => setChosenId(e.target.value)}
         >
-          {formMode && (
-            <div
-              className={cx("form-container")}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <form onSubmit={handleSubmit}>
-                <div className={cx("form-header")}>
-                  <span>Thêm địa chỉ mới</span>
-                  <button onClick={() => handleCloseModal()}>✕</button>
-                </div>
-                <div className={cx("form-row")}>
-                  <div className={cx("form-group")}>
-                    <label>Tên người nhận</label>
-                    <input
-                      type="text"
-                      name="recipientName"
-                      value={formData.recipientName}
-                      onChange={handleInputChange}
-                      placeholder="Nhập tên người nhận"
-                      className={cx({
-                        "input-error": !!fieldWarnings.recipientName,
-                      })}
-                      required
-                    />
-                    {fieldWarnings.recipientName && (
-                      <p className={cx("field-warning")}>
-                        {fieldWarnings.recipientName}
-                      </p>
-                    )}
-                  </div>
-                  <div className={cx("form-group")}>
-                    <label>Số điện thoại</label>
-                    <input
-                      type="tel"
-                      name="numPhone"
-                      value={formData.numPhone}
-                      onChange={handleInputChange}
-                      placeholder="Nhập số điện thoại"
-                      className={cx({
-                        "input-error": !!fieldWarnings.numPhone,
-                      })}
-                      required
-                    />
-                    {fieldWarnings.numPhone && (
-                      <p className={cx("field-warning")}>
-                        {fieldWarnings.numPhone}
-                      </p>
-                    )}
-                  </div>
-                </div>
+          {book.addresses.map((a) => (
+            <Radio key={a.id} value={a.id}>
+              <AddressText address={a} />
+            </Radio>
+          ))}
+        </Radio.Group>
+      </Modal>
 
-                <div className={cx("form-group")}>
-                  <label>Chọn Tỉnh/Thành phố</label>
-                  <select
-                    name="city"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">-- Chọn Tỉnh/Thành phố --</option>
-                    {CITIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className={cx("form-group")}>
-                  <label>Chọn Quận/Huyện</label>
-                  <select
-                    name="district"
-                    value={formData.district}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">-- Chọn Quận/Huyện --</option>
-                    {DISTRICTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className={cx("form-group")}>
-                  <label>Nhập địa chỉ cụ thể</label>
-                  <input
-                    type="text"
-                    name="addressLine"
-                    value={formData.addressLine}
-                    onChange={handleInputChange}
-                    placeholder="Nhập địa chỉ cụ thể"
-                    required
-                  />
-                </div>
-
-                <div className={cx("form-actions")}>
-                  <button
-                    type="submit"
-                    className={cx("btn-submit")}
-                    disabled={hasWarnings}
-                  >
-                    {"Lưu địa chỉ"}
-                  </button>
-                  <button
-                    type="button"
-                    className={cx("btn-cancel")}
-                    onClick={handleCancel}
-                  >
-                    Hủy
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          <div
-            className={cx("modal", { hidden: !!formMode })}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={cx("modal-header")}>
-              <span>Địa Chỉ Của Tôi</span>
-              <button onClick={() => setShowAddressPicker(false)}>✕</button>
-            </div>
-
-            <div className={cx("modal-body")}>
-              {addresses.length === 0 ? (
-                <p className={cx("no-addr-msg")}>Chưa có địa chỉ nào.</p>
-              ) : (
-                addresses.map((addr) => (
-                  <label key={addr.id} className={cx("addr-option")}>
-                    <input
-                      type="radio"
-                      name="address"
-                      checked={selectedAddress?.id === addr.id}
-                      onChange={() => setSelectedAddress(addr)}
-                    />
-                    <div className={cx("addr-option-info")}>
-                      <div className={cx("addr-option-top")}>
-                        <span className={cx("addr-name")}>
-                          {addr.recipientName}
-                        </span>
-                        <span className={cx("addr-phone")}>
-                          {addr.numPhone}
-                        </span>
-                        {addr.isDefault && (
-                          <span className={cx("badge-default")}>Mặc định</span>
-                        )}
-                      </div>
-                      <div className={cx("addr-option-line")}>
-                        {addr.addressLine}, {addr.district}, {addr.city}
-                      </div>
-                    </div>
-                  </label>
-                ))
-              )}
-            </div>
-
-            <div className={cx("modal-footer")}>
-              <button className={cx("btn-manage-addr")} onClick={openAddForm}>
-                Thêm địa chỉ mới
-              </button>
-              {/* <Link
-                to="/profile/dia-chi"
-                className={cx("btn-manage-addr")}
-                onClick={() => setShowAddressPicker(false)}
-              >
-                Quản lý địa chỉ giao hàng
-              </Link> */}
-              <button
-                className={cx("btn-confirm")}
-                onClick={() => setShowAddressPicker(false)}
-              >
-                Xác nhận
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AddressFormModal
+        open={modal === "add"}
+        onSave={handleSaveAddress}
+        onClose={() => setModal(null)}
+      />
     </div>
   );
 }

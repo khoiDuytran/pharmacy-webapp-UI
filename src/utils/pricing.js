@@ -50,6 +50,8 @@ export const pickFlashSale = (events, now = Date.now()) => {
 export const getSalePrice = ({ price, percentDiscount }) =>
   Math.round((price || 0) * (1 - (percentDiscount || 0) / 100));
 
+export const formatPrice = (value) => `${value.toLocaleString("vi-VN")} ₫`;
+
 /**
  * Trả về bản sao sản phẩm với `percentDiscount` là mức giảm đang áp dụng.
  * Flash sale không bao giờ làm giảm ưu đãi sẵn có của sản phẩm.

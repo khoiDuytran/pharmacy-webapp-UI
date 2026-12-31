@@ -1,0 +1,95 @@
+import {
+  completePayment,
+  getCheckout,
+  PAYMENT_METHOD,
+  placeOrder,
+  startCheckout,
+} from "./checkout";
+import { buyNow } from "./paymentService";
+import { updatePaymentStatus } from "./orderService";
+import { removeProductFromCart } from "./cartService";
+
+jest.mock("./paymentService", () => ({ buyNow: jest.fn() }));
+jest.mock("./orderService", () => ({ updatePaymentStatus: jest.fn() }));
+jest.mock("./cartService", () => ({ removeProductFromCart: jest.fn() }));
+
+const items = [
+  { id: "a", quantity: 2 },
+  { id: "b", quantity: 1 },
+];
+const cod = { shippingAddressId: "s", paymentMethod: PAYMENT_METHOD.COD, note: "" };
+const vnpay = { ...cod, paymentMethod: PAYMENT_METHOD.VNPAY };
+
+beforeEach(() => {
+  localStorage.clear();
+  buyNow.mockReset().mockResolvedValue({ billId: "bill", paymentUrl: "https://vnpay" });
+  updatePaymentStatus.mockReset().mockResolvedValue({});
+  removeProductFromCart.mockReset().mockResolvedValue({});
+  jest.spyOn(console, "error").mockImplementation(() => {});
+});
+
+test("COD từ giỏ: chỉ gửi món đã chọn, rồi xoá chúng khỏi giỏ", async () => {
+  startCheckout("cart", items);
+  const { order } = await placeOrder(cod);
+  expect(order.billId).toBe("bill");
+  expect(buyNow.mock.calls[0][0].products).toEqual({ a: 2, b: 1 });
+  expect(removeProductFromCart.mock.calls).toEqual([["a"], ["b"]]);
+  expect(getCheckout()).toBeNull();
+});
+
+test("mua ngay không đụng tới giỏ, cả COD lẫn VNPay", async () => {
+  startCheckout("buyNow", items);
+  await placeOrder(cod);
+  startCheckout("buyNow", items);
+  await placeOrder(vnpay);
+  await completePayment();
+  expect(removeProductFromCart).not.toHaveBeenCalled();
+});
+
+test("VNPay: giỏ chỉ được dọn sau khi thanh toán xong", async () => {
+  startCheckout("cart", items);
+  expect(await placeOrder(vnpay)).toEqual({ paymentUrl: "https://vnpay" });
+  expect(removeProductFromCart).not.toHaveBeenCalled();
+  expect(await completePayment()).toBe("bill");
+  expect(updatePaymentStatus).toHaveBeenCalledWith("bill");
+  expect(removeProductFromCart).toHaveBeenCalledTimes(2);
+});
+
+test("hoàn tất hai lần cùng lúc chỉ chạy một lần; lần sau không làm gì", async () => {
+  startCheckout("cart", items);
+  await placeOrder(vnpay);
+  await Promise.all([completePayment(), completePayment()]);
+  expect(await completePayment()).toBeNull();
+  expect(updatePaymentStatus).toHaveBeenCalledTimes(1);
+});
+
+test("ghi nhận thanh toán lỗi thì giữ lại để thử lại", async () => {
+  startCheckout("cart", items);
+  await placeOrder(vnpay);
+  updatePaymentStatus.mockRejectedValueOnce(new Error("500"));
+  await expect(completePayment()).rejects.toThrow("500");
+  expect(await completePayment()).toBe("bill");
+});
+
+test("đặt hàng lỗi thì giữ nguyên lựa chọn", async () => {
+  startCheckout("cart", items);
+  buyNow.mockRejectedValueOnce(new Error("500"));
+  await expect(placeOrder(cod)).rejects.toThrow("500");
+  buyNow.mockResolvedValueOnce({ billId: "x" });
+  await expect(placeOrder(vnpay)).rejects.toThrow("VNPay");
+  expect(getCheckout().items).toEqual(items);
+  expect(removeProductFromCart).not.toHaveBeenCalled();
+});
+
+test("dọn giỏ lỗi không làm đơn bị báo hỏng", async () => {
+  startCheckout("cart", items);
+  removeProductFromCart.mockRejectedValueOnce(new Error("500"));
+  await expect(placeOrder(cod)).resolves.toHaveProperty("order");
+  expect(removeProductFromCart).toHaveBeenCalledTimes(2);
+});
+
+test("không có gì để đặt", async () => {
+  await expect(placeOrder(cod)).rejects.toThrow("Chưa chọn sản phẩm");
+  localStorage.setItem("checkout", "{hỏng");
+  expect(getCheckout()).toBeNull();
+});

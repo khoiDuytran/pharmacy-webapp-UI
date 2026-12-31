@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAngleRight } from "@fortawesome/free-solid-svg-icons";
 
 import styles from "./ProductDetail.module.scss";
+import { startCheckout } from "../../services/checkout";
 import { useCatalog, useProduct } from "../../hooks/useCatalog";
 import Button from "../../components/Button";
 import CardContent from "../../layouts/components/CardContent";
@@ -203,11 +204,11 @@ function ProductDetail() {
       price: productDetail.price,
       percentDiscount: productDetail.percentDiscount,
       image: productDetail.urlImages?.[0] || "",
-      quantity: purchaseQuantity,
+      quantity: Number(purchaseQuantity) || 1,
     };
 
-    localStorage.setItem("selectedProducts", JSON.stringify([product]));
-    navigate("/payment", { state: { isBuyNow: true } });
+    startCheckout("buyNow", [product]);
+    navigate("/payment");
   };
 
   return (

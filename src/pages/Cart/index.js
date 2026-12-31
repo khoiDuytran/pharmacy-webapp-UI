@@ -11,7 +11,6 @@ import {
   Popconfirm,
   Result,
   Table,
-  Tag,
 } from "antd";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faTrash, faTruckFast } from "@fortawesome/free-solid-svg-icons";
@@ -20,27 +19,12 @@ import styles from "./Cart.module.scss";
 import emptyCartImage from "../../assets/images/empty-cart.png";
 import Loading from "../../components/Loading";
 import { useCatalog } from "../../hooks/useCatalog";
-import { getSalePrice } from "../../utils/pricing";
+import Price from "../../components/Price";
+import { startCheckout } from "../../services/checkout";
+import { formatPrice, getSalePrice } from "../../utils/pricing";
 import useCart from "./useCart";
 
 const cx = classNames.bind(styles);
-
-const formatPrice = (value) => `${value.toLocaleString("vi-VN")} ₫`;
-
-function Price({ item }) {
-  if (!item.isAvailable) return null;
-  return (
-    <div className={cx("price")}>
-      {item.percentDiscount > 0 && (
-        <div className={cx("old-price")}>
-          <del>{formatPrice(item.price)}</del>
-          <Tag color="error">-{item.percentDiscount}%</Tag>
-        </div>
-      )}
-      <span className={cx("sale-price")}>{formatPrice(item.salePrice)}</span>
-    </div>
-  );
-}
 
 function Cart() {
   const navigate = useNavigate();
@@ -88,20 +72,18 @@ function Cart() {
     setIsCheckingOut(false);
     if (!saved) return;
 
-    localStorage.setItem(
-      "selectedProducts",
-      JSON.stringify(
-        selected.map(({ id, name, image, price, percentDiscount, quantity }) => ({
-          id,
-          name,
-          image,
-          price,
-          percentDiscount,
-          quantity,
-        })),
-      ),
+    startCheckout(
+      "cart",
+      selected.map(({ id, name, image, price, percentDiscount, quantity }) => ({
+        id,
+        name,
+        image,
+        price,
+        percentDiscount,
+        quantity,
+      })),
     );
-    navigate("/payment", { state: { isBuyNow: false } });
+    navigate("/payment");
   };
 
   if (cart.isLoading || (items.length > 0 && catalog.isLoading)) {
@@ -182,7 +164,7 @@ function Cart() {
             {/* Màn hình nhỏ: cột đơn giá và số lượng gộp vào dưới tên */}
             {!isWide && (
               <div className={cx("product-mobile")}>
-                <Price item={item} />
+                {item.isAvailable ? <Price item={item} /> : <span />}
                 {renderQuantity(item)}
               </div>
             )}
@@ -195,7 +177,7 @@ function Cart() {
       key: "price",
       width: 140,
       responsive: ["md"],
-      render: (_, item) => <Price item={item} />,
+      render: (_, item) => item.isAvailable && <Price item={item} />,
     },
     {
       title: "Số lượng",
