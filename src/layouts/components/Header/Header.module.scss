@@ -76,6 +76,7 @@
 }
 
 .mobile-menu-btn {
+  padding: 0 4px;
   background: none;
   border: none;
   color: white;
@@ -90,8 +91,14 @@
 
 .logo-mobile {
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: center;
+
+  .logo-link {
+    flex-shrink: 0;
+    margin-right: 0;
+  }
 
   img {
     max-height: 40px;
@@ -100,7 +107,9 @@
   }
 }
 
-.mobile-cart-btn {
+.mobile-header .mobile-cart-btn {
+  min-width: 0;
+  padding: 0 4px;
   position: relative;
   color: white;
   font-size: 24px;

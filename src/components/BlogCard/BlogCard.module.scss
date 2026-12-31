@@ -1,63 +1,34 @@
 .wrapper {
-  max-width: 380px;
-  min-width: 380px;
+  width: 380px;
+  max-width: 85vw;
+  overflow: hidden;
+  box-sizing: border-box;
   background-color: #fff;
-  justify-content: start;
-  border-radius: 10px;
-  border: solid 2px #fff;
+  border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-
-  &:hover {
-    border: 2px solid #1a5c3b;
-  }
-
-  @media (max-width: 768px) {
-    max-width: 440px;
-    min-width: 440px;
-  }
 }
 
 .image {
+  display: block;
   width: 100%;
-  height: 240px;
+  aspect-ratio: 380 / 240;
   object-fit: cover;
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
-  cursor: pointer;
-}
-
-.container {
-  display: flex;
-  text-align: start;
 }
 
 .content {
   padding: 20px;
-  justify-items: start;
 }
 
 .title {
-  font-size: 2.2rem;
-  font-weight: 550;
+  margin: 0 0 10px;
   color: var(--black);
-  margin: 0;
-  padding-bottom: 10px;
-  height: 50px;
-  cursor: pointer;
+  font-size: 1.8rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .description {
+  margin: 0;
+  color: #6b7280;
   font-size: 1.4rem;
-  color: var(--gray);
-  margin: 10px 0;
-  height: 80px;
-}
-
-.read-more-btn {
-  padding: 0;
-  color: #03524e;
-  background-color: transparent;
-  font-size: 1.5rem;
-  font-weight: 600;
-  cursor: pointer;
 }

@@ -10,8 +10,9 @@ import hotIcon from "../../assets/images/hot-sale-icon.png";
 import CountDown from "../../components/CountDown";
 import Loading from "../../components/Loading";
 import Price from "../../components/Price";
+import ProductCard from "../../components/ProductCard";
+import Scroller from "../../components/Scroller";
 import { useCatalog, useProduct } from "../../hooks/useCatalog";
-import CardContent from "../../layouts/components/CardContent";
 
 const cx = classNames.bind(styles);
 
@@ -141,8 +142,12 @@ function ProductDetail() {
       </Card>
 
       {otherProducts.length > 0 && (
-        <Card>
-          <CardContent slide title="Sản phẩm khác" products={otherProducts} />
+        <Card title="Sản phẩm khác">
+          <Scroller label="Sản phẩm khác">
+            {otherProducts.map((item) => (
+              <ProductCard key={item.id} data={item} />
+            ))}
+          </Scroller>
         </Card>
       )}
     </div>

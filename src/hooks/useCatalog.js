@@ -127,15 +127,36 @@ export const useProductSearch = (name) => {
   };
 };
 
-const usePublicList = (name, queryFn) => {
-  const { data } = useQuery({ queryKey: [CATALOG, name], queryFn });
-  return data || EMPTY;
+const usePublicList = (name, queryFn, fallback = EMPTY) => {
+  const { data, isError } = useQuery({ queryKey: [CATALOG, name], queryFn });
+  return data || (isError ? fallback : EMPTY);
 };
+
+// Bố cục trang chủ do admin cấu hình. Không tải được thì dùng bố cục này để
+// khách vẫn mua hàng được.
+const DEFAULT_SECTIONS = [
+  { type: "tags" },
+  { type: "event" },
+  { type: "discount", title: "Sản phẩm ưu đãi" },
+  { type: "bannerGrid" },
+  { type: "topSeller", title: "Sản phẩm phổ biến" },
+  { type: "other", title: "Sản phẩm khác" },
+].map((section, order) => ({ ...section, order, enabled: true }));
+
+const useEnabled = (items) =>
+  useMemo(
+    () =>
+      items.filter((i) => i.enabled).sort((a, b) => a.order - b.order),
+    [items],
+  );
 
 const fetchCategories = async () => listOf(await getAllCategories());
 const fetchSections = unwrap(getAllSections);
 const fetchTags = unwrap(getAllTags);
 
 export const useCategories = () => usePublicList("categories", fetchCategories);
-export const useSections = () => usePublicList("sections", fetchSections);
-export const useTags = () => usePublicList("tags", fetchTags);
+/** Các mục đang bật của trang chủ, đúng thứ tự. */
+export const useSections = () =>
+  useEnabled(usePublicList("sections", fetchSections, DEFAULT_SECTIONS));
+/** Các thẻ lối tắt đang bật, đúng thứ tự. */
+export const useTags = () => useEnabled(usePublicList("tags", fetchTags));

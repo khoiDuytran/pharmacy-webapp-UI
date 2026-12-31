@@ -1,55 +1,65 @@
-import classNames from "classnames/bind";
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import classNames from "classnames/bind";
+import { Breadcrumb, Button, Empty, Result } from "antd";
 
 import styles from "./SuperHotDeal.module.scss";
-import { useCatalog } from "../../hooks/useCatalog";
+import headerImage from "../../assets/images/san-pham-doc-quyen.webp";
 import Loading from "../../components/Loading";
-import CardContent from "../../layouts/components/CardContent";
-import headerImage from "../../assets/images/san-pham-doc-quyen.png";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faAngleRight } from "@fortawesome/free-solid-svg-icons";
-import { Link } from "react-router-dom";
+import ProductGrid from "../../components/ProductGrid";
+import { useCatalog } from "../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
 function SuperHotDeal() {
-  const { products: allProducts, isLoading: loading } = useCatalog();
-  const products = useMemo(
+  const { products, isLoading, isError, refetch } = useCatalog();
+  const deals = useMemo(
     () =>
-      allProducts
-        .filter((p) => p.percentDiscount > 0)
+      products
+        .filter((p) => p.percentDiscount > 0 && p.stock > 0)
         .sort((a, b) => b.percentDiscount - a.percentDiscount),
-    [allProducts],
+    [products],
   );
+
+  const renderDeals = () => {
+    if (isLoading) return <Loading />;
+    if (isError) {
+      return (
+        <Result
+          status="warning"
+          title="Không tải được sản phẩm"
+          extra={<Button onClick={() => refetch()}>Thử lại</Button>}
+        />
+      );
+    }
+    if (deals.length === 0) {
+      return (
+        <Empty className={cx("empty")} description="Hiện chưa có ưu đãi nào">
+          <Link to="/products">
+            <Button type="primary">Xem tất cả sản phẩm</Button>
+          </Link>
+        </Empty>
+      );
+    }
+    return (
+      <>
+        <img src={headerImage} alt="" className={cx("banner")} />
+        <div className={cx("deals")}>
+          <ProductGrid products={deals} />
+        </div>
+      </>
+    );
+  };
 
   return (
     <div className={cx("wrapper")}>
-      <div className={cx("header")}>
-        <Link to={"/"}>TRANG CHỦ</Link>
-
-        <FontAwesomeIcon icon={faAngleRight} />
-        {"DEAL SIÊU HOT"}
-      </div>
-      <div className={cx("content")}>
-        {loading ? (
-          <Loading />
-        ) : (
-          <>
-            <div className={cx("products-header")}>
-              <img
-                src={headerImage}
-                alt="Super Hot Deal"
-                className={cx("products-header-image")}
-              />
-            </div>
-            <div className={cx("products-grids")}>
-              <div className={cx("products-grid")}>
-                <CardContent column products={products} />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+      <Breadcrumb
+        items={[
+          { title: <Link to="/">Trang chủ</Link> },
+          { title: "Deal siêu hot" },
+        ]}
+      />
+      {renderDeals()}
     </div>
   );
 }

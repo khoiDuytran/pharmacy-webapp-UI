@@ -21,7 +21,7 @@ import ProductFilters from "./ProductFilters";
 import filterProducts, { countBrands } from "./filterProducts";
 import { readParams, withoutFilters, withParams } from "./listParams";
 import Loading from "../../components/Loading";
-import ProductCard from "../../components/ProductCard";
+import ProductGrid from "../../components/ProductGrid";
 import { useCatalog, useProductSearch } from "../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
@@ -124,11 +124,7 @@ function ProductsList() {
     }
     return (
       <>
-        <div className={cx("grid")}>
-          {visible.map((product) => (
-            <ProductCard key={product.id} data={product} fluid />
-          ))}
-        </div>
+        <ProductGrid products={visible} cardWidth={200} />
         <Pagination
           className={cx("pagination")}
           align="center"

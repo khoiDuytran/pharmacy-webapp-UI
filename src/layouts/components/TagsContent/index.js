@@ -1,6 +1,5 @@
 import classNames from "classnames/bind";
-import styles from "./TagsContent.module.scss";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBoxArchive,
@@ -9,64 +8,49 @@ import {
   faHouseMedicalCircleCheck,
   faTags,
 } from "@fortawesome/free-solid-svg-icons";
+
+import styles from "./TagsContent.module.scss";
 import { useTags } from "../../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
-// Map type từ API → icon + action
+const openChatbot = () => window.dispatchEvent(new Event("open-chatbot"));
+
+// type từ API → icon và nơi dẫn tới; type lạ thì bỏ qua
 const TAG_CONFIG = {
-  openProductList: {
-    icon: faCapsules,
-    name: "Cần mua thuốc",
-    action: (navigate) => navigate("/products"),
-  },
-  openChatbot: {
-    icon: faHeartPulse,
-    name: "Tư vấn trực tuyến",
-    action: () => window.dispatchEvent(new Event("open-chatbot")),
-  },
-  openMyOrders: {
-    icon: faBoxArchive,
-    name: "Đơn của tôi",
-    action: (navigate) => navigate("/profile/don-hang"),
-  },
-  openSuperDeal: {
-    icon: faTags,
-    name: "Deal siêu hot",
-    action: (navigate) => navigate("/super-hot-deal"),
-  },
-  openLocation: {
-    icon: faHouseMedicalCircleCheck,
-    name: "Tìm nhà thuốc",
-    action: (navigate) => navigate("/location"),
-  },
+  openProductList: { icon: faCapsules, to: "/products" },
+  openChatbot: { icon: faHeartPulse, onClick: openChatbot },
+  openMyOrders: { icon: faBoxArchive, to: "/profile/don-hang" },
+  openSuperDeal: { icon: faTags, to: "/super-hot-deal" },
+  openLocation: { icon: faHouseMedicalCircleCheck, to: "/location" },
 };
 
 function TagsContent() {
-  const navigate = useNavigate();
-  const tags = useTags();
-
-  const visibleTags = tags
-    .filter((s) => s.enabled)
-    .sort((a, b) => a.order - b.order);
+  const tags = useTags().filter((tag) => TAG_CONFIG[tag.type]);
 
   return (
     <div className={cx("wrapper")}>
-      {visibleTags.map((tag) => {
-        const config = TAG_CONFIG[tag.type];
-        if (!config) return null; // type không nhận dạng được → bỏ qua
-
-        return (
-          <div
+      {tags.map((tag) => {
+        const { icon, to, onClick } = TAG_CONFIG[tag.type];
+        const content = (
+          <>
+            <FontAwesomeIcon icon={icon} className={cx("icon")} />
+            <span className={cx("title")}>{tag.name}</span>
+          </>
+        );
+        return to ? (
+          <Link key={tag.id} to={to} className={cx("tag")}>
+            {content}
+          </Link>
+        ) : (
+          <button
             key={tag.id}
+            type="button"
             className={cx("tag")}
-            onClick={() => config.action(navigate)}
+            onClick={onClick}
           >
-            <div className={cx("icon")}>
-              <FontAwesomeIcon icon={config.icon} />
-            </div>
-            <div className={cx("title")}>{tag.name}</div>
-          </div>
+            {content}
+          </button>
         );
       })}
     </div>
