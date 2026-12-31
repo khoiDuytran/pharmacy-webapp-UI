@@ -1,0 +1,41 @@
+.wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  width: 100%;
+  padding: 40px 16px;
+  box-sizing: border-box;
+}
+
+.card {
+  width: 100%;
+  max-width: 440px;
+}
+
+.footer {
+  margin-top: 16px;
+  text-align: center;
+
+  a {
+    color: var(--greenPrimary);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+}
+
+.mascot {
+  width: 600px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+@media (max-width: 1024px) {
+  .wrapper {
+    padding: 20px 16px 40px;
+  }
+
+  .mascot {
+    display: none;
+  }
+}

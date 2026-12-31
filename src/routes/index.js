@@ -1,18 +1,22 @@
+import { lazy } from "react";
+
 import config from "../configs";
-import Cart from "../pages/Cart";
-import Home from "../pages/Home";
-import Login from "../pages/Login";
-import ProductsList from "../pages/ProductsList";
 import Profile from "../pages/Profile";
-import Register from "../pages/Register";
-import Account from "../pages/Profile/Account";
-import Address from "../pages/Profile/Address";
-import Order from "../pages/Profile/Order";
-import ProductDetail from "../pages/ProductDetail";
-import Payment from "../pages/Payment";
-import Location from "../pages/Location";
-import PaymentResult from "../pages/Payment/PaymentResult";
-import SuperHotDeal from "../pages/SuperHotDeal";
+
+// Trang dùng antd được tải riêng để không làm nặng lần mở web đầu tiên
+const Home = lazy(() => import("../pages/Home"));
+const SuperHotDeal = lazy(() => import("../pages/SuperHotDeal"));
+const Location = lazy(() => import("../pages/Location"));
+const Login = lazy(() => import("../pages/Login"));
+const Register = lazy(() => import("../pages/Register"));
+const Cart = lazy(() => import("../pages/Cart"));
+const ProductsList = lazy(() => import("../pages/ProductsList"));
+const ProductDetail = lazy(() => import("../pages/ProductDetail"));
+const Payment = lazy(() => import("../pages/Payment"));
+const PaymentResult = lazy(() => import("../pages/Payment/PaymentResult"));
+const Account = lazy(() => import("../pages/Profile/Account"));
+const Address = lazy(() => import("../pages/Profile/Address"));
+const Order = lazy(() => import("../pages/Profile/Order"));
 
 const publicRoutes = [
   { path: config.routes.home, component: Home },

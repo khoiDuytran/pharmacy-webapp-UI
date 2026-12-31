@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import ChatBot from "../components/ChatBot";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import Navbar from "../components/Navbar";
+import Loading from "../../components/Loading";
 import styles from "./DefaultLayout.module.scss";
 
 import classNames from "classnames/bind";
@@ -20,7 +21,9 @@ function DefaultLayout({ children }) {
         mobileMenuOpen={mobileMenuOpen}
         onMenuClose={() => setMobileMenuOpen(false)}
       />
-      <main className={cx("content")}>{children}</main>
+      <main className={cx("content")}>
+        <Suspense fallback={<Loading />}>{children}</Suspense>
+      </main>
       <Footer />
       <ChatBot />
     </div>

@@ -1,5 +1,5 @@
 import classNames from "classnames/bind";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBars,
@@ -12,7 +12,8 @@ import {
   faUserCircle,
 } from "@fortawesome/free-solid-svg-icons";
 import HeadlessTippy from "@tippyjs/react/headless";
-import Cookies from "js-cookie";
+import { authPath } from "../../../utils/returnPath";
+import { getUsername, isLoggedIn } from "../../../utils/session";
 
 import styles from "./Header.module.scss";
 import config from "../../../configs";
@@ -22,8 +23,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getCartCount } from "../../../services/cartService";
 import Logo from "../../../components/Logo";
 import { Wrapper } from "../../../components/Popper";
-import { logout } from "../../../services/authService";
-import { deleteChatbotSession } from "../../../services/chatbotService";
+import signOut from "../../../services/signOut";
 
 const cx = classNames.bind(styles);
 
@@ -46,15 +46,12 @@ const UserMenu = [
 ];
 
 function Header({ onMenuToggle }) {
-  const [currentUser, setCurrentUser] = useState(false);
+  const location = useLocation();
+  const currentUser = isLoggedIn();
+  const username = getUsername();
   const [cartCount, setCartCount] = useState(0);
   const [showSearch, setShowSearch] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-
-  useEffect(() => {
-    const storedUser = Cookies.get("token");
-    setCurrentUser(!!storedUser);
-  }, []);
 
   const loadCartCount = useCallback(async () => {
     const count = await getCartCount();
@@ -73,21 +70,6 @@ function Header({ onMenuToggle }) {
 
   const handleHideMenu = () => {
     setShowMenu(false);
-  };
-
-  const handleLogout = () => {
-    try {
-      logout();
-      const sessionId = localStorage.getItem("chat_session_id");
-      if (sessionId) deleteChatbotSession(sessionId);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      Cookies.remove("token");
-      localStorage.removeItem("username");
-      localStorage.removeItem("chat_session_id");
-      window.location.href = "/";
-    }
   };
 
   return (
@@ -115,7 +97,7 @@ function Header({ onMenuToggle }) {
                 <Button
                   primary
                   leftIcon={<FontAwesomeIcon icon={faUserCircle} />}
-                  to={config.routes.login}
+                  to={authPath(location)}
                 >
                   <span>Đăng nhập</span>
                 </Button>
@@ -129,9 +111,8 @@ function Header({ onMenuToggle }) {
                         <div className={cx("user-menu-body")}>
                           {UserMenu.map((item, index) => {
                             return (
-                              <div className={cx("menu-item")}>
+                              <div key={index} className={cx("menu-item")}>
                                 <Link
-                                  key={index}
                                   to={item.path}
                                   className={cx("user-menu-item")}
                                   onClick={() => setShowMenu(false)}
@@ -148,7 +129,7 @@ function Header({ onMenuToggle }) {
                           <div className={cx("logout-btn")}>
                             <button
                               className={cx("item-logout")}
-                              onClick={handleLogout}
+                              onClick={() => signOut()}
                             >
                               <FontAwesomeIcon icon={faSignOut} />
                               <span className={cx("title")}>Đăng xuất</span>
@@ -162,12 +143,9 @@ function Header({ onMenuToggle }) {
                 >
                   <Button primary onClick={() => setShowMenu((p) => !p)}>
                     <div className={cx("username-img")}>
-                      {localStorage
-                        .getItem("username")
-                        ?.charAt(0)
-                        .toUpperCase() || "U"}
+                      {username.charAt(0).toUpperCase() || "U"}
                     </div>
-                    {localStorage.getItem("username") || "Tài khoản"}
+                    {username || "Tài khoản"}
                   </Button>
                 </HeadlessTippy>
               )}

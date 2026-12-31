@@ -1,0 +1,15 @@
+.old-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #6b7280;
+  font-size: 1.2rem;
+  white-space: nowrap;
+}
+
+.sale-price {
+  color: #e53935;
+  font-weight: 600;
+  white-space: nowrap;
+}

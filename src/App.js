@@ -2,8 +2,13 @@ import { Route, Routes, BrowserRouter as Router } from "react-router-dom";
 
 import { publicRoutes } from "./routes";
 import DefaultLayout from "./layouts/DefautLayout";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { ConfigProvider } from "antd";
+import viVN from "antd/locale/vi_VN";
 import ScrollToTop from "./components/ScrollToTop";
+import antdTheme from "./configs/antdTheme";
 import { ToastProvider } from "./contexts/ToastProvider";
+import { persistOptions, queryClient } from "./utils/queryClient";
 
 function App() {
   const renderRoutes = (routes) => {
@@ -48,14 +53,21 @@ function App() {
   };
 
   return (
-    <ToastProvider>
-      <Router>
-        <div className="App">
-          <ScrollToTop />
-          <Routes>{renderRoutes(publicRoutes)}</Routes>
-        </div>
-      </Router>
-    </ToastProvider>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={persistOptions}
+    >
+      <ConfigProvider locale={viVN} theme={antdTheme}>
+        <ToastProvider>
+          <Router>
+            <div className="App">
+              <ScrollToTop />
+              <Routes>{renderRoutes(publicRoutes)}</Routes>
+            </div>
+          </Router>
+        </ToastProvider>
+      </ConfigProvider>
+    </PersistQueryClientProvider>
   );
 }
 

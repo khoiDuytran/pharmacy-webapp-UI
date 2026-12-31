@@ -1,26 +1,31 @@
-import { useCallback, useEffect, useState } from "react";
+import { useMemo } from "react";
 import classNames from "classnames/bind";
+import { Button, Grid, Result } from "antd";
 
-import CardContent from "../../layouts/components/CardContent";
 import styles from "./Home.module.scss";
-import BlogContent from "../../layouts/components/BlogContent";
-import { getProduct } from "../../services/productService";
+import TopSellers from "./TopSellers";
+import { splitProducts } from "./homeProducts";
+import webBanner from "../../assets/images/web-banner.webp";
+import webBanner2 from "../../assets/images/web-banner2.webp";
+import mobileBanner from "../../assets/images/mobile-banner.webp";
 import Loading from "../../components/Loading";
-import webBanner from "../../assets/images/web-banner.png";
-import webBanner2 from "../../assets/images/web-banner2.png";
-import mobileBanner from "../../assets/images/mobile-banner.png";
-import HeroBanner from "../../layouts/components/HeroBanner";
-import Event from "../../layouts/components/Event";
-import TagsContent from "../../layouts/components/TagsContent";
-import { getAllEvent } from "../../services/eventService";
+import ProductCard from "../../components/ProductCard";
+import ProductGrid from "../../components/ProductGrid";
+import Scroller from "../../components/Scroller";
+import { useCatalog, useSections } from "../../hooks/useCatalog";
 import BannerGrid from "../../layouts/components/BannerGrid";
-import { getAllSections } from "../../services/sectionService";
+import BlogContent from "../../layouts/components/BlogContent";
+import Event from "../../layouts/components/Event";
+import HeroBanner from "../../layouts/components/HeroBanner";
+import TagsContent from "../../layouts/components/TagsContent";
 
 const cx = classNames.bind(styles);
 
-const HeroImages = [webBanner, webBanner2];
+const DESKTOP_BANNERS = [webBanner, webBanner2];
+const MOBILE_BANNERS = [mobileBanner];
+const PRODUCT_SECTIONS = ["event", "discount", "topSeller", "other"];
 
-const blogs = [
+const BLOGS = [
   {
     image:
       "https://cdn.hstatic.net/files/200000851307/article/web_8__945f33fbaebb46fc97a466d5f0fecce9_master.jpg",
@@ -31,7 +36,7 @@ const blogs = [
   {
     image:
       "https://cdn.hstatic.net/files/200000851307/article/web_9__10f03e8dd2d4493f933899fdaba5f9ec_master.jpg",
-    title: " Niềm vui trọn vẹn khi tiêu hóa khỏe mạnh",
+    title: "Niềm vui trọn vẹn khi tiêu hóa khỏe mạnh",
     description:
       "Tiêu hóa khỏe mạnh không chỉ giúp cơ thể hấp thụ dinh dưỡng tốt hơn mà còn mang lại niềm vui trọn vẹn trong cuộc sống hàng ngày.",
   },
@@ -51,290 +56,99 @@ const blogs = [
   },
 ];
 
+function Section({ title, children }) {
+  return (
+    <section className={cx("section")}>
+      <h2 className={cx("title")}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 function Home() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [eventTime, setEventTime] = useState(null);
-  const [eventStartDate, setEventStartDate] = useState(null);
-  const [eventProducts, setEventProducts] = useState([]);
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-  const [sections, setSections] = useState([]);
+  const { md: isWide = true } = Grid.useBreakpoint();
+  const { products, flashSale, isLoading, isError, refetch } = useCatalog();
+  const sections = useSections();
+  const lists = useMemo(
+    () => splitProducts(products, flashSale),
+    [products, flashSale],
+  );
 
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    const getSections = async () => {
-      try {
-        const res = await getAllSections();
-
-        console.log(res);
-
-        if (!res?.success) return;
-        setSections(res.data);
-      } catch (error) {
-        console.error(error);
-        setSections([]);
-      }
-    };
-    getSections();
-  }, []);
-
-  const visibleSections = sections
-    .filter((s) => s.enabled)
-    .sort((a, b) => a.order - b.order);
-
-  // useEffect(() => {
-  //   const getAllProducts = async () => {
-  //     try {
-  //       const res = await getProduct();
-  //       if (!res) return;
-  //       setProducts(res.data);
-  //     } catch (error) {
-  //       console.error(error);
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
-
-  //   getAllProducts();
-  // }, []);
-
-  const fetchProducts = useCallback(async () => {
-    try {
-      const [productRes, eventsRes] = await Promise.all([
-        getProduct(),
-        getAllEvent(),
-      ]);
-
-      if (!productRes?.success || !productRes?.data?.length) {
-        return setProducts([]);
-      }
-
-      const AllProducts = Array.isArray(productRes)
-        ? productRes
-        : Array.isArray(productRes.data)
-          ? productRes.data
-          : [];
-      const AllEvents = Array.isArray(eventsRes) ? eventsRes : [];
-      const EventActive = AllEvents.filter((e) => e.active);
-
-      if (EventActive.length === 0) return null;
-
-      const activeEvent = EventActive[0];
-
-      setEventTime(activeEvent.endDate);
-      setEventStartDate(activeEvent.startDate || null);
-
-      // Lấy sản phẩm trong event, override percentDiscount bằng discountPercent của event
-      const eventProducts = (activeEvent?.productIds || [])
-        .map((id) => {
-          const product = AllProducts.find((p) => (p._id || p.id) === id);
-          if (!product) return null;
-          return {
-            ...product,
-            percentDiscount:
-              activeEvent.discountPercent || product.percentDiscount,
-          };
-        })
-        .filter(Boolean);
-
-      setEventProducts([...eventProducts]);
-
-      const listProducts = AllProducts.filter(
-        (p) =>
-          !eventProducts.some((ep) => (ep._id || ep.id) === (p._id || p.id)),
-      );
-
-      setProducts([...listProducts]);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
-
-  const discountProduct = products
-    ? products.sort((p, q) => q.percentDiscount - p.percentDiscount).slice(0, 8)
-    : [];
-  const otherProduct = products
-    ? products.filter((p) => p.purchaseCount < 11).slice(8)
-    : [];
-
-  const renderSection = (section) => {
-    switch (section.type) {
-      case "tags":
-        return (
-          <section className={cx("section")}>
-            <TagsContent />
-          </section>
-        );
-
-      case "discount":
-        return (
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                column
-                title={section.title}
-                products={discountProduct}
-              />
-            )}
-          </section>
-        );
-
+  const renderProducts = ({ type, title }) => {
+    switch (type) {
       case "event":
         return (
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <Event
-                eventProducts={eventProducts || []}
-                activeTime={eventTime || null}
-                startDate={eventStartDate}
-              />
-            )}
-          </section>
+          lists.event.length > 0 && (
+            <section className={cx("section")}>
+              <Event flashSale={flashSale} products={lists.event} />
+            </section>
+          )
         );
-
-      case "other":
+      case "discount":
         return (
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                slide
-                title={section.title}
-                products={otherProduct}
-              />
-            )}
-          </section>
+          lists.discount.length > 0 && (
+            <Section title={title}>
+              <ProductGrid products={lists.discount} />
+            </Section>
+          )
         );
-
       case "topSeller":
         return (
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                topseller
-                title={section.title}
-                products={products}
+          lists.bestSellers.length > 0 && (
+            <Section title={title}>
+              <TopSellers
+                bestSellers={lists.bestSellers}
+                newest={lists.newest}
               />
-            )}
-          </section>
+            </Section>
+          )
         );
-
-      case "bannerGrid":
-        return <BannerGrid />;
-
-      case "blog":
-        return <BlogContent title={"Bài viết nổi bật"} blogs={blogs} />;
-
       default:
-        return null;
+        return (
+          lists.other.length > 0 && (
+            <Section title={title}>
+              <Scroller label={title}>
+                {lists.other.map((product) => (
+                  <ProductCard key={product.id} data={product} />
+                ))}
+              </Scroller>
+            </Section>
+          )
+        );
     }
+  };
+
+  // Đang tải hoặc lỗi thì chỉ báo một lần, ở chỗ của mục sản phẩm đầu tiên
+  const firstProductSection = sections.find((s) =>
+    PRODUCT_SECTIONS.includes(s.type),
+  );
+
+  const renderSection = (section) => {
+    if (section.type === "tags") return <TagsContent />;
+    if (section.type === "bannerGrid") return <BannerGrid />;
+    if (!PRODUCT_SECTIONS.includes(section.type)) return null;
+
+    if (!isLoading && !isError) return renderProducts(section);
+    if (section !== firstProductSection) return null;
+    if (isLoading) return <Loading />;
+    return (
+      <Result
+        status="warning"
+        title="Không tải được sản phẩm"
+        extra={<Button onClick={() => refetch()}>Thử lại</Button>}
+      />
+    );
   };
 
   return (
     <div className={cx("wrapper")}>
-      <div className={cx("hero")}>
-        <div className={cx("hero-section")}>
-          {isMobile ? (
-            <img src={mobileBanner} alt="hero" className={cx("hero-image")} />
-          ) : (
-            <HeroBanner images={HeroImages} />
-          )}
-          {/* {!isMobile && (
-            <div className={cx("hero-content")}>
-              <h3 className={cx("hero-subtitle")}>
-                Hệ thống
-                <span className={cx("highlight")}> NHÀ THUỐC </span>
-              </h3>
-              <h1 className={cx("hero-title")}>PHARHEALTH</h1>
-              <Link to={"/products"}>
-                <Button medium className={cx("hero-button")}>
-                  Khám phá ngay
-                </Button>
-              </Link>
-            </div>
-          )} */}
-        </div>
+      <div className={cx("content")}>
+        <HeroBanner images={isWide ? DESKTOP_BANNERS : MOBILE_BANNERS} />
+        {sections.map((section) => (
+          <div key={section.id || section.type}>{renderSection(section)}</div>
+        ))}
       </div>
-
-      <div className={cx("container")}>
-        <div className={cx("content")}>
-          {/* <section className={cx("section")}>
-            <TagsContent />
-          </section>
-
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <Event
-                eventProducts={eventProducts || []}
-                activeTime={eventTime || null}
-              />
-            )}
-          </section>
-
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                column
-                title={"Sản phẩm ưu đãi"}
-                products={discountProduct}
-              />
-            )}
-          </section>
-
-          <BannerGrid />
-
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                topseller
-                title={"Sản phẩm phổ biến"}
-                products={products}
-              />
-            )}
-          </section>
-
-          <section className={cx("section")}>
-            {loading ? (
-              <Loading />
-            ) : (
-              <CardContent
-                slide
-                title={"Sản phẩm khác"}
-                products={otherProduct}
-              />
-            )}
-          </section> */}
-          {visibleSections.map((section) => (
-            <div key={section.id}>{renderSection(section)}</div>
-          ))}
-        </div>
-      </div>
-
-      <BlogContent title={"Bài viết nổi bật"} blogs={blogs} />
+      <BlogContent title="Bài viết nổi bật" blogs={BLOGS} />
     </div>
   );
 }

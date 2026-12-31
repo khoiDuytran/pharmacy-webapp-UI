@@ -1,0 +1,91 @@
+// Một lượt đặt hàng, từ lúc chọn sản phẩm đến khi hoàn tất.
+// Các trang không tự đọc/ghi storage mà chỉ đi qua các hàm ở đây.
+import { buyNow } from "./paymentService";
+import { updatePaymentStatus } from "./orderService";
+import { removeProductFromCart } from "./cartService";
+
+const KEY = "checkout";
+
+export const PAYMENT_METHOD = { COD: 1, VNPAY: 2 };
+
+const save = (checkout) => localStorage.setItem(KEY, JSON.stringify(checkout));
+
+/** Lượt đặt hàng đang dở: { source, items, billId? } hoặc null. */
+export const getCheckout = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * source: "cart" (đặt xong sẽ xoá khỏi giỏ) hoặc "buyNow" (không đụng tới giỏ).
+ * items: [{ id, name, image, price, percentDiscount, quantity }]
+ */
+export const startCheckout = (source, items) => save({ source, items });
+
+// Đơn đã đặt thành công nên lỗi dọn giỏ không được làm khách tưởng đặt hỏng
+const finish = async ({ source, items }) => {
+  localStorage.removeItem(KEY);
+  if (source !== "cart") return;
+  for (const { id } of items) {
+    try {
+      await removeProductFromCart(id);
+    } catch (error) {
+      console.error("Không xoá được sản phẩm đã đặt khỏi giỏ:", id, error);
+    }
+  }
+  window.dispatchEvent(new Event("cart-updated"));
+};
+
+/**
+ * Gửi đơn. Trả về { paymentUrl } nếu cần chuyển sang VNPay, { order } nếu xong.
+ * Luôn dùng buy-now vì API check-out không nhận danh sách sản phẩm: nó đặt cả
+ * giỏ, kể cả những món khách không chọn.
+ */
+export const placeOrder = async ({ shippingAddressId, paymentMethod, note }) => {
+  const checkout = getCheckout();
+  if (!checkout?.items?.length) throw new Error("Chưa chọn sản phẩm");
+
+  const order = await buyNow({
+    products: Object.fromEntries(
+      checkout.items.map(({ id, quantity }) => [id, quantity]),
+    ),
+    shippingAddressId,
+    paymentMethod,
+    note,
+  });
+  if (!order) throw new Error("Máy chủ không trả về đơn hàng");
+
+  if (paymentMethod === PAYMENT_METHOD.VNPAY) {
+    if (!order.paymentUrl) throw new Error("Không nhận được link VNPay");
+    save({ ...checkout, billId: order.billId });
+    return { paymentUrl: order.paymentUrl };
+  }
+
+  await finish(checkout);
+  return { order };
+};
+
+let completing = null;
+
+/**
+ * VNPay báo thành công: ghi nhận thanh toán rồi dọn giỏ. Trả về billId, hoặc
+ * null nếu không còn đơn nào chờ (ví dụ tải lại trang kết quả).
+ * Gọi trùng khi đang chạy thì dùng chung kết quả. Lỗi thì giữ lại để thử lại.
+ */
+export const completePayment = () => {
+  if (!completing) {
+    completing = (async () => {
+      const checkout = getCheckout();
+      if (!checkout?.billId) return null;
+      await updatePaymentStatus(checkout.billId);
+      await finish(checkout);
+      return checkout.billId;
+    })().finally(() => {
+      completing = null;
+    });
+  }
+  return completing;
+};

@@ -1,5 +1,4 @@
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
 import classNames from "classnames/bind";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -8,41 +7,25 @@ import {
   faTimes,
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
-import Cookies from "js-cookie";
+import { authPath } from "../../../utils/returnPath";
+import { getUsername, isLoggedIn } from "../../../utils/session";
+import signOut from "../../../services/signOut";
 
 import styles from "./Navbar.module.scss";
-import { getAllCategories } from "../../../services/categoryService";
+import { useCategories } from "../../../hooks/useCatalog";
 import config from "../../../configs";
 
 const cx = classNames.bind(styles);
 
 function Navbar({ mobileMenuOpen, onMenuClose }) {
   const location = useLocation();
-  const [categories, setCategories] = useState([]);
-  const [currentUser, setCurrentUser] = useState(false);
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await getAllCategories();
-        setCategories(response);
-      } catch (error) {
-        console.log("Error fetching categories:", error);
-      }
-    };
-    fetchCategories();
-  }, []);
-
-  useEffect(() => {
-    setCurrentUser(!!Cookies.get("token"));
-  }, []);
+  const categories = useCategories();
+  const currentUser = isLoggedIn();
+  const username = getUsername();
 
   const handleLogout = () => {
-    Cookies.remove("token");
-    localStorage.removeItem("username");
-    localStorage.removeItem("chat_session_id");
     onMenuClose();
-    window.location.reload();
+    signOut();
   };
 
   return (
@@ -92,10 +75,9 @@ function Navbar({ mobileMenuOpen, onMenuClose }) {
                 onClick={onMenuClose}
               >
                 <div className={cx("username-img")}>
-                  {localStorage.getItem("username")?.charAt(0).toUpperCase() ||
-                    "U"}
+                  {username.charAt(0).toUpperCase() || "U"}
                 </div>
-                {localStorage.getItem("username") || "Tài khoản"}
+                {username || "Tài khoản"}
               </Link>
               <button className={cx("logout-btn")} onClick={handleLogout}>
                 <FontAwesomeIcon icon={faArrowRightFromBracket} />
@@ -103,7 +85,7 @@ function Navbar({ mobileMenuOpen, onMenuClose }) {
             </div>
           ) : (
             <Link
-              to={config.routes.login}
+              to={authPath(location)}
               className={cx("login-link")}
               onClick={onMenuClose}
             >

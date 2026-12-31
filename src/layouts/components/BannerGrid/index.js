@@ -61,7 +61,7 @@ function BannerGrid() {
           <div className={cx("grid-image")}>
             <img
               src="//theme.hstatic.net/200000851307/1001229135/14/tinvabannerimage.png?v=1168"
-              alt="Cùng Nhà thuốc Pharceco bảo vệ sức khỏe của bạn"
+              alt="Cùng Nhà thuốc PharHealth bảo vệ sức khỏe của bạn"
             />
           </div>
         </div>

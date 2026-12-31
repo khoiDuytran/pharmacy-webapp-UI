@@ -2,17 +2,17 @@ import classNames from "classnames/bind";
 import styles from "./ProductCard.module.scss";
 import React from "react";
 import { Link } from "react-router-dom";
+import { getSalePrice } from "../../utils/pricing";
 
 const cx = classNames.bind(styles);
 
-function ProductCard({ data, isFlashSaleUpcoming = false }) {
+// data: sản phẩm đã qua priceProduct. fluid: rộng theo ô lưới chứa nó.
+function ProductCard({ data, fluid = false }) {
+  const { isFlashSaleUpcoming } = data;
   const hasDiscount = data.percentDiscount > 0;
-  const discountedPrice = hasDiscount
-    ? data.price * (1 - data.percentDiscount / 100)
-    : data.price;
 
   return (
-    <div className={cx("wrapper")}>
+    <div className={cx("wrapper", { fluid })}>
       {hasDiscount && (
         <div className={cx("discount-tag")}>
           Giảm {isFlashSaleUpcoming ? "?" : data.percentDiscount}%
@@ -27,7 +27,7 @@ function ProductCard({ data, isFlashSaleUpcoming = false }) {
       </Link>
 
       <Link to={`/product/${data.id}`} className={cx("link")}>
-        <img className={cx("image")} alt="Hinh mo ta" src={data.urlImages[0]} />
+        <img className={cx("image")} alt={data.name} src={data.urlImages?.[0]} />
       </Link>
 
       <div className={cx("context")}>
@@ -35,7 +35,7 @@ function ProductCard({ data, isFlashSaleUpcoming = false }) {
           <p className={cx("name")}>{data.name}</p>
         </Link>
         <p className={cx("manufacture")}>
-          Thương hiệu: {data.manufacturer?.name ?? "undefined"}
+          {data.manufacturer?.name && `Thương hiệu: ${data.manufacturer.name}`}
         </p>
       </div>
 
@@ -48,7 +48,7 @@ function ProductCard({ data, isFlashSaleUpcoming = false }) {
             {data.price.toLocaleString("vi-VN")} ₫
           </div>
           <div className={cx("price")}>
-            {isFlashSaleUpcoming ? "?" : discountedPrice.toLocaleString("vi-VN")} ₫
+            {isFlashSaleUpcoming ? "?" : getSalePrice(data).toLocaleString("vi-VN")} ₫
           </div>
         </div>
       </div>

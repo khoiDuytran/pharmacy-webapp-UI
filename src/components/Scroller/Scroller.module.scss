@@ -1,0 +1,43 @@
+.wrapper {
+  position: relative;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  gap: 16px;
+  padding: 4px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px; // khớp padding, để đầu hàng đúng là vị trí 0
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > * {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+
+  @media (max-width: 600px) {
+    gap: 10px;
+  }
+}
+
+.wrapper .arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 6; // trên lớp phủ của thẻ sản phẩm
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transform: translateY(-50%);
+
+  &.left {
+    left: 4px;
+  }
+
+  &.right {
+    right: 4px;
+  }
+}

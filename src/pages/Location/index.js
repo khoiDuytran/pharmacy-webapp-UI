@@ -1,77 +1,95 @@
 import { Link } from "react-router-dom";
 import classNames from "classnames/bind";
+import { Breadcrumb, Button, Card, Typography } from "antd";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faAngleRight,
+  faDiamondTurnRight,
   faEnvelope,
   faLocationDot,
   faPhone,
 } from "@fortawesome/free-solid-svg-icons";
 
 import styles from "./Location.module.scss";
+import store, {
+  directionsLink,
+  emailLink,
+  mapEmbedLink,
+  phoneLink,
+} from "../../configs/store";
 
 const cx = classNames.bind(styles);
 
-const ITEMS = [
+const CONTACTS = [
   {
     icon: faLocationDot,
-    title: "ĐỊA CHỈ NHÀ THUỐC:",
-    content: "PharHealth: 75 P.Chính Kinh, Thanh Xuân, Hà Nội",
+    label: "Địa chỉ",
+    content: (
+      <Typography.Text copyable={{ tooltips: ["Sao chép", "Đã sao chép"] }}>
+        {store.address}
+      </Typography.Text>
+    ),
   },
   {
     icon: faPhone,
-    title: "SỐ ĐIỆN THOẠI:",
-    content: "1900 1572",
+    label: "Điện thoại",
+    content: <a href={phoneLink}>{store.phone}</a>,
   },
   {
     icon: faEnvelope,
-    title: "EMAIL:",
-    content: "pharhealth@gmail.com",
+    label: "Email",
+    content: <a href={emailLink}>{store.email}</a>,
   },
 ];
 
 function Location() {
   return (
     <div className={cx("wrapper")}>
-      <div className={cx("header")}>
-        <Link to={"/"}>TRANG CHỦ</Link>
-
-        <FontAwesomeIcon icon={faAngleRight} />
-        {"HỆ THỐNG NHÀ THUỐC"}
-      </div>
-      <div className={cx("container")}>
-        <div className={cx("title")}>HỆ THỐNG NHÀ THUỐC PHARHEALTH</div>
-        <div className={cx("contact")}>
-          <div className={cx("info")}>
-            {ITEMS.map((item, index) => {
-              return (
-                <div key={index} className={cx("item")}>
-                  <div className={cx("icon")}>
-                    <FontAwesomeIcon
-                      icon={item.icon}
-                      className={cx("item-icon")}
-                    />
-                  </div>
-                  <div className={cx("content")}>
-                    <div className={cx("item-title")}>{item.title}</div>
-                    <div className={cx("item-content")}>{item.content}</div>
+      <Breadcrumb
+        items={[
+          { title: <Link to="/">Trang chủ</Link> },
+          { title: "Hệ thống nhà thuốc" },
+        ]}
+      />
+      <h1 className={cx("title")}>Hệ thống nhà thuốc {store.name}</h1>
+      <Card>
+        <div className={cx("store")}>
+          <div>
+            <h2 className={cx("name")}>Nhà thuốc {store.name}</h2>
+            <dl className={cx("contacts")}>
+              {CONTACTS.map(({ icon, label, content }) => (
+                <div key={label} className={cx("contact")}>
+                  <span className={cx("icon")}>
+                    <FontAwesomeIcon icon={icon} />
+                  </span>
+                  <div>
+                    <dt className={cx("label")}>{label}</dt>
+                    <dd className={cx("content")}>{content}</dd>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </dl>
+            <Button
+              type="primary"
+              size="large"
+              block
+              href={directionsLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              icon={<FontAwesomeIcon icon={faDiamondTurnRight} />}
+            >
+              Chỉ đường
+            </Button>
           </div>
-          <div className={cx("map")}>
-            <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3724.84218974088!2d105.80878891032216!3d20.998962088721594!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135ad4357e196d3%3A0xc66b48c1c9d67e3b!2zTmjDoCB0aHXhu5FjIFBoYXJDRWNv!5e0!3m2!1svi!2s!4v1773722467045!5m2!1svi!2s"
-              className={cx("gg-map")}
-              title="Pharceco"
-              allowfullscreen=""
-              loading="lazy"
-              referrerpolicy="no-referrer-when-downgrade"
-            ></iframe>
-          </div>
+          <iframe
+            className={cx("map")}
+            src={mapEmbedLink}
+            title={`Bản đồ tới nhà thuốc ${store.name}`}
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

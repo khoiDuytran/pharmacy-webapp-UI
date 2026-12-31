@@ -13,7 +13,7 @@ import styles from "./Search.module.scss";
 import { Wrapper as PopperWrapper } from "../../../components/Popper";
 import ProductItem from "../../../components/ProductItem";
 import { useDebounce } from "../../../hooks";
-import search from "../../../services/searchService";
+import { useProductSearch } from "../../../hooks/useCatalog";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const cx = classNames.bind(styles);
@@ -23,35 +23,15 @@ function Search() {
   const navigate = useNavigate();
   const [searchValue, setSearchValue] = useState("");
   const [showResult, setShowResult] = useState(false);
-  const [searchResult, setSearchResult] = useState([]);
-  const [loading, setLoading] = useState(false);
   const debounceValue = useDebounce(searchValue, 700);
+  const { products: searchResult, isLoading: loading } =
+    useProductSearch(debounceValue);
   const location = useLocation();
 
   // Clear search khi navigate sang trang mới
   useEffect(() => {
-    // setSearchValue("");
-    // setSearchResult([]);
     setShowResult(false);
   }, [location.pathname]);
-
-  useEffect(() => {
-    if (!debounceValue.trim()) {
-      setSearchResult([]);
-      return;
-    }
-
-    const fetchApi = async () => {
-      setLoading(true);
-      const result = await search(debounceValue);
-      console.log(result);
-
-      setSearchResult(result);
-      setLoading(false);
-    };
-
-    fetchApi();
-  }, [debounceValue]);
 
   const handleHideResult = () => {
     setShowResult(false);
@@ -59,23 +39,17 @@ function Search() {
 
   const handleClear = () => {
     setSearchValue("");
-    setSearchResult([]);
     searchRef.current.focus();
   };
 
   const handleOnChangeValue = (e) => {
-    setLoading(true);
     setSearchValue(e.target.value.trimStart());
-    setLoading(false);
   };
 
-  const handleFindMore = () => {
-    navigate(`/products?search=${searchValue}`, {
-      state: {
-        searchResult: searchResult,
-        searchValue: searchValue,
-      },
-    });
+  const handleFindMore = (e) => {
+    e.preventDefault();
+    if (!searchValue.trim()) return;
+    navigate(`/products?search=${encodeURIComponent(searchValue.trim())}`);
     setShowResult(false);
   };
 
@@ -100,8 +74,10 @@ function Search() {
         )}
         onClickOutside={handleHideResult}
       >
-        <div className={cx("search")}>
+        <form className={cx("search")} role="search" onSubmit={handleFindMore}>
           <button
+            type="submit"
+            aria-label="Tìm kiếm"
             className={cx("search-btn")}
             onMouseDown={(e) => e.preventDefault()}
           >
@@ -116,7 +92,12 @@ function Search() {
             onFocus={() => setShowResult(true)}
           />
           {!!searchValue && !loading && (
-            <button className={cx("clear")} onClick={handleClear}>
+            <button
+              type="button"
+              aria-label="Xóa từ khóa"
+              className={cx("clear")}
+              onClick={handleClear}
+            >
               <FontAwesomeIcon icon={faCircleXmark} />
             </button>
           )}
@@ -124,7 +105,7 @@ function Search() {
           {loading && (
             <FontAwesomeIcon className={cx("loading")} icon={faCircleNotch} />
           )}
-        </div>
+        </form>
       </HeadlessTippy>
     </div>
   );
