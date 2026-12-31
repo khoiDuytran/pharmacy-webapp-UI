@@ -10,7 +10,6 @@ import { groupOrders } from "./orders";
 import Loading from "../../../components/Loading";
 import { ToastContext } from "../../../contexts/ToastProvider";
 import { useCatalog } from "../../../hooks/useCatalog";
-import { isLoggedIn } from "../../../utils/session";
 
 const cx = classNames.bind(styles);
 
@@ -61,19 +60,6 @@ function Order() {
     }
   };
 
-  if (!isLoggedIn()) {
-    return (
-      <Result
-        status="info"
-        title="Đăng nhập để xem đơn hàng"
-        extra={
-          <Link to="/login">
-            <Button type="primary">Đăng nhập</Button>
-          </Link>
-        }
-      />
-    );
-  }
   if (isLoading) return <Loading />;
   if (isError) {
     return (

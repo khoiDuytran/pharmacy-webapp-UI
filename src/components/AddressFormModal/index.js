@@ -2,6 +2,7 @@ import { useContext, useState } from "react";
 import { AutoComplete, Checkbox, Form, Input, Modal } from "antd";
 
 import { ToastContext } from "../../contexts/ToastProvider";
+import { NAME_RULE, PHONE_RULE } from "../../utils/formRules";
 
 const toOptions = (names) => names.map((value) => ({ value }));
 
@@ -82,10 +83,7 @@ function AddressFormModal({ open, address, onSave, onClose }) {
           label="Tên người nhận"
           rules={[
             required("Vui lòng nhập tên người nhận"),
-            {
-              pattern: /^[a-zA-ZÀ-ỹ\s]*$/,
-              message: "Tên chỉ gồm chữ cái và khoảng trắng",
-            },
+            NAME_RULE,
           ]}
         >
           <Input autoComplete="name" />
@@ -95,7 +93,7 @@ function AddressFormModal({ open, address, onSave, onClose }) {
           label="Số điện thoại"
           rules={[
             required("Vui lòng nhập số điện thoại"),
-            { pattern: /^\d{10}$/, message: "Số điện thoại gồm 10 chữ số" },
+            PHONE_RULE,
           ]}
         >
           <Input type="tel" inputMode="numeric" autoComplete="tel" />

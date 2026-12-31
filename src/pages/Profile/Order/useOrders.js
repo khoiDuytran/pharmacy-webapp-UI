@@ -7,7 +7,6 @@ import {
   returnOrder,
 } from "../../../services/orderService";
 import { CATALOG } from "../../../utils/queryClient";
-import { isLoggedIn } from "../../../utils/session";
 import { STATUS_AFTER, toOrders } from "./orders";
 
 const QUERY_KEY = ["orders"];
@@ -19,7 +18,6 @@ const useOrders = () => {
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: async () => (await getMyOrders()) || [],
-    enabled: isLoggedIn(),
     staleTime: 0, // nhà thuốc đổi trạng thái bất cứ lúc nào
   });
 
@@ -45,7 +43,7 @@ const useOrders = () => {
 
   return {
     orders,
-    isLoading: isLoggedIn() && isPending,
+    isLoading: isPending,
     isError: isError && !data,
     refetch,
     act,

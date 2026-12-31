@@ -6,6 +6,7 @@ const antdTheme = {
     colorError: "#e53935",
     colorText: "#161823",
     colorLink: "#03524e",
+    colorInfo: "#03524e",
     fontFamily: '"IBM Plex Sans", sans-serif',
     borderRadius: 8,
     // antd suy ra màu nền nhạt từ colorPrimary; xanh quá đậm nên bị xám, phải chỉ định
