@@ -7,7 +7,6 @@ import ProductsList from "../pages/ProductsList";
 import Profile from "../pages/Profile";
 import Register from "../pages/Register";
 import Account from "../pages/Profile/Account";
-import Order from "../pages/Profile/Order";
 import ProductDetail from "../pages/ProductDetail";
 import Location from "../pages/Location";
 import SuperHotDeal from "../pages/SuperHotDeal";
@@ -17,6 +16,7 @@ const Cart = lazy(() => import("../pages/Cart"));
 const Payment = lazy(() => import("../pages/Payment"));
 const PaymentResult = lazy(() => import("../pages/Payment/PaymentResult"));
 const Address = lazy(() => import("../pages/Profile/Address"));
+const Order = lazy(() => import("../pages/Profile/Order"));
 
 const publicRoutes = [
   { path: config.routes.home, component: Home },
