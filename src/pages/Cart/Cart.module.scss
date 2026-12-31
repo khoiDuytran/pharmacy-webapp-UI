@@ -66,6 +66,11 @@
   -webkit-line-clamp: 2;
 }
 
+.stock-warning {
+  color: #e53935;
+  font-size: 1.3rem;
+}
+
 .product-body {
   flex: 1;
   min-width: 0;
@@ -73,14 +78,11 @@
 
 .product-mobile {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
-}
-
-.quantity {
-  width: 116px;
 }
 
 .summary {

@@ -48,13 +48,16 @@ function Cart() {
           price: product?.price || 0,
           percentDiscount: product?.percentDiscount || 0,
           salePrice: getSalePrice(product || {}),
-          stock: product?.quantity || 0,
+          stock: product?.stock || 0,
         };
       }),
     [cart.quantities, catalog.products],
   );
 
-  const selected = items.filter((item) => selectedIds.includes(item.id));
+  const canBuy = (item) => item.isAvailable && item.quantity <= item.stock;
+  const selected = items.filter(
+    (item) => selectedIds.includes(item.id) && canBuy(item),
+  );
   const subtotal = selected.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const total = selected.reduce((sum, i) => sum + i.salePrice * i.quantity, 0);
 
@@ -132,14 +135,14 @@ function Cart() {
   const renderQuantity = (item) => (
     <InputNumber
       mode="spinner"
-      className={cx("quantity")}
-      styles={{ input: { padding: 0, textAlign: "center" } }}
+      style={{ width: 116, flexShrink: 0 }}
+      styles={{ input: { paddingInline: 0, textAlign: "center" } }}
       aria-label={`Số lượng ${item.name}`}
       min={1}
       max={Math.max(item.stock, 1)}
       precision={0}
       value={item.quantity}
-      disabled={!item.isAvailable || removingIds.includes(item.id)}
+      disabled={item.stock === 0 || removingIds.includes(item.id)}
       onChange={(value) => value && cart.setQuantity(item.id, value)}
     />
   );
@@ -160,6 +163,13 @@ function Cart() {
               </Link>
             ) : (
               <span className={cx("product-name")}>{item.name}</span>
+            )}
+            {item.isAvailable && !canBuy(item) && (
+              <div className={cx("stock-warning")}>
+                {item.stock === 0
+                  ? "Hết hàng"
+                  : `Chỉ còn ${item.stock} sản phẩm, vui lòng giảm số lượng`}
+              </div>
             )}
             {/* Màn hình nhỏ: cột đơn giá và số lượng gộp vào dưới tên */}
             {!isWide && (
@@ -254,10 +264,10 @@ function Cart() {
             dataSource={items}
             pagination={false}
             rowSelection={{
-              selectedRowKeys: selectedIds,
+              selectedRowKeys: selected.map((item) => item.id),
               onChange: setSelectedIds,
               getCheckboxProps: (item) => ({
-                disabled: !item.isAvailable,
+                disabled: !canBuy(item),
                 "aria-label": `Chọn ${item.name}`,
               }),
             }}

@@ -6,12 +6,12 @@ import Login from "../pages/Login";
 import ProductsList from "../pages/ProductsList";
 import Profile from "../pages/Profile";
 import Register from "../pages/Register";
-import ProductDetail from "../pages/ProductDetail";
 import Location from "../pages/Location";
 import SuperHotDeal from "../pages/SuperHotDeal";
 
 // Trang dùng antd được tải riêng để không làm nặng lần mở web đầu tiên
 const Cart = lazy(() => import("../pages/Cart"));
+const ProductDetail = lazy(() => import("../pages/ProductDetail"));
 const Payment = lazy(() => import("../pages/Payment"));
 const PaymentResult = lazy(() => import("../pages/Payment/PaymentResult"));
 const Account = lazy(() => import("../pages/Profile/Account"));

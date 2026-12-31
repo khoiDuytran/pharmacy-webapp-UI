@@ -69,26 +69,39 @@ export const useCatalog = () => {
   };
 };
 
-/** Một sản phẩm đã áp giá; hiện ngay từ danh sách trong cache nếu có. */
+/**
+ * Một sản phẩm đã áp giá. Dùng tạm bản trong danh sách đã cache khi đang tải
+ * hoặc tải lỗi. product là null mà không isError nghĩa là không còn bán.
+ */
 export const useProduct = (id) => {
   const { flashSale, isLoading: isLoadingEvents } = useFlashSale();
   const { data: list } = useQuery({ ...productsQuery, enabled: false });
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["product", id],
-    queryFn: async () => (await getProductById(id)) ?? null,
-    placeholderData: () => list?.find((p) => (p._id || p.id) === id),
+    queryFn: async () => {
+      try {
+        return (await getProductById(id)) ?? null;
+      } catch (error) {
+        if (error.response?.status === 404) return null;
+        throw error;
+      }
+    },
   });
 
-  const product = useMemo(
-    () => (data ? priceProduct(data, flashSale) : null),
-    [data, flashSale],
-  );
+  const product = useMemo(() => {
+    const raw =
+      data === undefined
+        ? listOf(list).find((p) => (p._id || p.id) === id)
+        : data;
+    return raw ? priceProduct(raw, flashSale) : null;
+  }, [data, list, id, flashSale]);
 
   return {
     product,
     flashSale,
-    isLoading: isPending || isLoadingEvents,
-    isError: isError && !data,
+    isLoading: (isPending && !product) || isLoadingEvents,
+    isError: isError && !product,
+    refetch,
   };
 };
 

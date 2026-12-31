@@ -83,3 +83,11 @@ test("nhận _id và làm tròn đến đồng", () => {
   expect(getSalePrice({ price: 99999, percentDiscount: 35 })).toBe(64999);
   expect(getSalePrice({ price: 100000 })).toBe(100000);
 });
+
+test("tồn kho trừ hàng đã bán, không bao giờ âm", () => {
+  const stockOf = (over) => priceProduct({ ...product, ...over }, null).stock;
+  expect(stockOf({ quantity: 10, purchaseCount: 3 })).toBe(7);
+  expect(stockOf({ quantity: 3, purchaseCount: 5 })).toBe(0);
+  expect(stockOf({ quantity: 4, purchaseCount: undefined })).toBe(4);
+  expect(stockOf({ quantity: undefined })).toBe(0);
+});

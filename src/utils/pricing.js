@@ -1,4 +1,4 @@
-// Nơi duy nhất quyết định flash sale và giá bán. Các hàm ở đây thuần:
+// Nơi duy nhất quyết định flash sale, giá bán và số hàng còn lại. Các hàm ở đây thuần:
 // thời điểm hiện tại luôn được truyền vào để test được.
 
 const toTime = (value) => (value ? new Date(value).getTime() : null);
@@ -53,7 +53,8 @@ export const getSalePrice = ({ price, percentDiscount }) =>
 export const formatPrice = (value) => `${value.toLocaleString("vi-VN")} ₫`;
 
 /**
- * Trả về bản sao sản phẩm với `percentDiscount` là mức giảm đang áp dụng.
+ * Trả về bản sao sản phẩm với `percentDiscount` là mức giảm đang áp dụng và
+ * `stock` là số còn bán được (`quantity` của API gồm cả hàng đã bán).
  * Flash sale không bao giờ làm giảm ưu đãi sẵn có của sản phẩm.
  */
 export const priceProduct = (product, flashSale) => {
@@ -67,6 +68,10 @@ export const priceProduct = (product, flashSale) => {
       phase === "running"
         ? Math.max(ownDiscount, flashSale.discountPercent)
         : ownDiscount,
+    stock: Math.max(
+      (product.quantity || 0) - (product.purchaseCount || 0),
+      0,
+    ),
     isInFlashSale: phase === "running" || phase === "upcoming",
     isFlashSaleUpcoming: phase === "upcoming",
   };
