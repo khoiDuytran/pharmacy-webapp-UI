@@ -71,7 +71,9 @@
     gap: 8px;
     cursor: pointer;
 
-    p {
+    p,
+    a {
+      color: inherit;
       font-size: 13px;
       text-decoration: none;
       transition: color 0.2s ease;

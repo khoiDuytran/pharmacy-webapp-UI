@@ -2,11 +2,11 @@ import { lazy } from "react";
 
 import config from "../configs";
 import Profile from "../pages/Profile";
-import Location from "../pages/Location";
 
 // Trang dùng antd được tải riêng để không làm nặng lần mở web đầu tiên
 const Home = lazy(() => import("../pages/Home"));
 const SuperHotDeal = lazy(() => import("../pages/SuperHotDeal"));
+const Location = lazy(() => import("../pages/Location"));
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register"));
 const Cart = lazy(() => import("../pages/Cart"));

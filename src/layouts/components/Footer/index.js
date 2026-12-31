@@ -1,7 +1,11 @@
 import styles from "./Footer.module.scss";
 import classNames from "classnames/bind";
+import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPhone } from "@fortawesome/free-solid-svg-icons";
+
+import config from "../../../configs";
+import store, { phoneLink } from "../../../configs/store";
 
 const cx = classNames.bind(styles);
 
@@ -19,7 +23,7 @@ function Footer() {
                 <ul className={cx("link-list")}>
                   <li>
                     <FontAwesomeIcon icon={faPhone} />
-                    <p>1900 1572</p>
+                    <a href={phoneLink}>{store.phone}</a>
                   </li>
                 </ul>
               </div>
@@ -48,7 +52,7 @@ function Footer() {
                 <h4 className={cx("column-title")}>Hỗ trợ khách hàng</h4>
                 <ul className={cx("link-list")}>
                   <li>
-                    <p>Địa chỉ nhà thuốc</p>
+                    <Link to={config.routes.location}>Địa chỉ nhà thuốc</Link>
                   </li>
                   <li>
                     <p>Hướng dẫn mua hàng</p>
