@@ -46,7 +46,9 @@ function Search() {
     setSearchValue(e.target.value.trimStart());
   };
 
-  const handleFindMore = () => {
+  const handleFindMore = (e) => {
+    e.preventDefault();
+    if (!searchValue.trim()) return;
     navigate(`/products?search=${encodeURIComponent(searchValue.trim())}`);
     setShowResult(false);
   };
@@ -72,8 +74,10 @@ function Search() {
         )}
         onClickOutside={handleHideResult}
       >
-        <div className={cx("search")}>
+        <form className={cx("search")} role="search" onSubmit={handleFindMore}>
           <button
+            type="submit"
+            aria-label="Tìm kiếm"
             className={cx("search-btn")}
             onMouseDown={(e) => e.preventDefault()}
           >
@@ -88,7 +92,12 @@ function Search() {
             onFocus={() => setShowResult(true)}
           />
           {!!searchValue && !loading && (
-            <button className={cx("clear")} onClick={handleClear}>
+            <button
+              type="button"
+              aria-label="Xóa từ khóa"
+              className={cx("clear")}
+              onClick={handleClear}
+            >
               <FontAwesomeIcon icon={faCircleXmark} />
             </button>
           )}
@@ -96,7 +105,7 @@ function Search() {
           {loading && (
             <FontAwesomeIcon className={cx("loading")} icon={faCircleNotch} />
           )}
-        </div>
+        </form>
       </HeadlessTippy>
     </div>
   );

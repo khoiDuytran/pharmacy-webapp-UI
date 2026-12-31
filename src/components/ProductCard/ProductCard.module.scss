@@ -27,11 +27,9 @@
   }
 }
 
-// Khi là column (grid), cho phép card full width
-:global(.column) .wrapper {
-  min-width: unset;
-  max-width: unset;
-  width: 100%;
+.wrapper.fluid {
+  min-width: 0;
+  max-width: none;
   height: auto;
 }
 

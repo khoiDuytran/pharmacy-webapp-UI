@@ -2,7 +2,6 @@ import { lazy } from "react";
 
 import config from "../configs";
 import Home from "../pages/Home";
-import ProductsList from "../pages/ProductsList";
 import Profile from "../pages/Profile";
 import Location from "../pages/Location";
 import SuperHotDeal from "../pages/SuperHotDeal";
@@ -11,6 +10,7 @@ import SuperHotDeal from "../pages/SuperHotDeal";
 const Login = lazy(() => import("../pages/Login"));
 const Register = lazy(() => import("../pages/Register"));
 const Cart = lazy(() => import("../pages/Cart"));
+const ProductsList = lazy(() => import("../pages/ProductsList"));
 const ProductDetail = lazy(() => import("../pages/ProductDetail"));
 const Payment = lazy(() => import("../pages/Payment"));
 const PaymentResult = lazy(() => import("../pages/Payment/PaymentResult"));

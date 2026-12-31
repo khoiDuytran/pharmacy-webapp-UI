@@ -35,4 +35,19 @@ const filterProducts = (
   return SORTERS[sortType] ? result.sort(SORTERS[sortType]) : result;
 };
 
+/**
+ * Thương hiệu có hàng trong danh sách, kèm số sản phẩm, theo tên. Bỏ qua điều
+ * kiện brands để khách chọn thêm được; hãng đang chọn luôn có mặt để bỏ chọn.
+ */
+export const countBrands = (products, { brands = [], ...filters } = {}) => {
+  const counts = new Map(brands.map((name) => [name, 0]));
+  filterProducts(products, filters).forEach(({ manufacturer }) => {
+    const name = manufacturer?.name;
+    if (name) counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  return [...counts]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+};
+
 export default filterProducts;

@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { getProduct, getProductById } from "../services/productService";
 import { getAllEvent } from "../services/eventService";
 import { getAllCategories } from "../services/categoryService";
-import { getAllManufacturs } from "../services/manufactorsService";
 import { getAllSections } from "../services/sectionService";
 import { getAllTags } from "../services/tagService";
 import search from "../services/searchService";
@@ -109,7 +108,7 @@ export const useProduct = (id) => {
 export const useProductSearch = (name) => {
   const keyword = (name || "").trim();
   const { flashSale } = useFlashSale();
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["search", keyword],
     queryFn: async () => listOf(await search(keyword)),
     enabled: keyword !== "",
@@ -120,7 +119,12 @@ export const useProductSearch = (name) => {
     [data, flashSale],
   );
 
-  return { products, isLoading: keyword !== "" && isPending, isError };
+  return {
+    products,
+    isLoading: keyword !== "" && isPending,
+    isError: isError && !data,
+    refetch,
+  };
 };
 
 const usePublicList = (name, queryFn) => {
@@ -129,12 +133,9 @@ const usePublicList = (name, queryFn) => {
 };
 
 const fetchCategories = async () => listOf(await getAllCategories());
-const fetchManufacturers = async () => listOf(await getAllManufacturs());
 const fetchSections = unwrap(getAllSections);
 const fetchTags = unwrap(getAllTags);
 
 export const useCategories = () => usePublicList("categories", fetchCategories);
-export const useManufacturers = () =>
-  usePublicList("manufacturers", fetchManufacturers);
 export const useSections = () => usePublicList("sections", fetchSections);
 export const useTags = () => usePublicList("tags", fetchTags);

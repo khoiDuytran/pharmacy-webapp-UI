@@ -6,13 +6,13 @@ import { getSalePrice } from "../../utils/pricing";
 
 const cx = classNames.bind(styles);
 
-// data: sản phẩm đã qua priceProduct
-function ProductCard({ data }) {
+// data: sản phẩm đã qua priceProduct. fluid: rộng theo ô lưới chứa nó.
+function ProductCard({ data, fluid = false }) {
   const { isFlashSaleUpcoming } = data;
   const hasDiscount = data.percentDiscount > 0;
 
   return (
-    <div className={cx("wrapper")}>
+    <div className={cx("wrapper", { fluid })}>
       {hasDiscount && (
         <div className={cx("discount-tag")}>
           Giảm {isFlashSaleUpcoming ? "?" : data.percentDiscount}%
@@ -27,7 +27,7 @@ function ProductCard({ data }) {
       </Link>
 
       <Link to={`/product/${data.id}`} className={cx("link")}>
-        <img className={cx("image")} alt="Hinh mo ta" src={data.urlImages?.[0]} />
+        <img className={cx("image")} alt={data.name} src={data.urlImages?.[0]} />
       </Link>
 
       <div className={cx("context")}>
@@ -35,7 +35,7 @@ function ProductCard({ data }) {
           <p className={cx("name")}>{data.name}</p>
         </Link>
         <p className={cx("manufacture")}>
-          Thương hiệu: {data.manufacturer?.name ?? "undefined"}
+          {data.manufacturer?.name && `Thương hiệu: ${data.manufacturer.name}`}
         </p>
       </div>
 

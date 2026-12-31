@@ -1,226 +1,211 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faFire,
-  faClock,
-  faArrowDown,
-  faArrowUp,
-  faAngleRight,
-  faFilter,
-  faClose,
-} from "@fortawesome/free-solid-svg-icons";
-import { Link, useLocation } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import classNames from "classnames/bind";
+import {
+  Breadcrumb,
+  Button,
+  Card,
+  Drawer,
+  Empty,
+  Grid,
+  Pagination,
+  Result,
+  Segmented,
+  Select,
+} from "antd";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faFilter } from "@fortawesome/free-solid-svg-icons";
 
 import styles from "./ProductsList.module.scss";
-import ProductCard from "../../components/ProductCard";
-import SidebarProducts from "../../layouts/components/Sidebar/SidebarProducts";
-import { useCatalog, useProductSearch } from "../../hooks/useCatalog";
-import filterProducts from "./filterProducts";
+import ProductFilters from "./ProductFilters";
+import filterProducts, { countBrands } from "./filterProducts";
+import { readParams, withoutFilters, withParams } from "./listParams";
 import Loading from "../../components/Loading";
-// import { ToastContext } from "../../contexts/ToastProvider";
+import ProductCard from "../../components/ProductCard";
+import { useCatalog, useProductSearch } from "../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
-function ProductsList() {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortType, setSortType] = useState("bestseller");
-  const [selectedBrands, setSelectedBrands] = useState([]);
-  const [priceFilter, setPriceFilter] = useState(null);
-  const [showFilter, setShowFilter] = useState(false);
+const PAGE_SIZE = 12; // chia hết cho 2, 3, 4 cột
 
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const categorySlug = params.get("category");
-  const searchQuery = params.get("search");
+const SORT_OPTIONS = [
+  { value: "bestseller", label: "Bán chạy" },
+  { value: "newest", label: "Mới nhất" },
+  { value: "price-asc", label: "Giá thấp đến cao" },
+  { value: "price-desc", label: "Giá cao đến thấp" },
+];
+
+function ProductsList() {
+  const [params, setParams] = useSearchParams();
+  const { lg: isWide = true } = Grid.useBreakpoint();
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  const filters = useMemo(() => readParams(params), [params]);
+  const { categorySlug, search, brands: selectedBrands, price } = filters;
 
   const catalog = useCatalog();
-  const searched = useProductSearch(searchQuery);
+  const searched = useProductSearch(search);
   const {
     products: source,
-    isLoading: loading,
+    isLoading,
     isError,
-  } = searchQuery ? searched : catalog;
+    refetch,
+  } = search ? searched : catalog;
 
   const products = useMemo(
-    () =>
-      filterProducts(source, {
-        categorySlug,
-        brands: selectedBrands,
-        price: priceFilter,
-        sortType,
-      }),
-    [source, categorySlug, selectedBrands, priceFilter, sortType],
+    () => filterProducts(source, filters),
+    [source, filters],
   );
-  const categoryTitle =
-    catalog.products.find((p) => p.categories?.slug === categorySlug)
-      ?.categories?.name || "";
+  const brands = useMemo(() => countBrands(source, filters), [source, filters]);
 
-  // Tính toán pagination
-  const itemsPerPage = 9;
-  const totalPages = Math.ceil(products.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const currentProducts = products.slice(startIndex, startIndex + itemsPerPage);
+  const lastPage = Math.max(Math.ceil(products.length / PAGE_SIZE), 1);
+  const page = Math.min(filters.page, lastPage);
+  const visible = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [categorySlug, searchQuery, sortType, selectedBrands, priceFilter]);
+  const categoryName = catalog.products.find(
+    (p) => p.categories?.slug === categorySlug,
+  )?.categories.name;
+  const title = search
+    ? `Kết quả tìm kiếm: "${search}"`
+    : categoryName || "Tất cả sản phẩm";
+  const filterCount =
+    selectedBrands.length + (price.option || price.min || price.max ? 1 : 0);
 
-  const handleSort = (type) => {
-    setSortType(type);
-  };
+  // replace: Back đưa khách rời trang danh sách, không lùi từng lần bấm lọc
+  const change = (changes) =>
+    setParams(withParams(params, changes), { replace: true });
+  const clearFilters = () =>
+    setParams(withoutFilters(params), { replace: true });
 
-  const handleBrandChange = useCallback((brands) => {
-    setSelectedBrands(brands);
-  }, []);
-
-  const handlePriceChange = useCallback((priceData) => {
-    setPriceFilter(priceData);
-  }, []);
-
-  const handlePageChange = (pageNumber) => {
-    setCurrentPage(pageNumber);
+  const goToPage = (next) => {
+    setParams(withParams(params, { page: next }));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  return (
-    <div className={cx("container")}>
-      <div className={cx("header")}>
-        <Link to={"/"}>TRANG CHỦ</Link>
+  const clearButton = filterCount > 0 && (
+    <Button type="link" size="small" onClick={clearFilters}>
+      Xóa lọc
+    </Button>
+  );
+  const filterPanel = (
+    <ProductFilters
+      price={price}
+      brands={brands}
+      selectedBrands={selectedBrands}
+      onChange={change}
+    />
+  );
 
-        <FontAwesomeIcon icon={faAngleRight} />
-        {searchQuery ? (
-          <span>Kết quả tìm kiếm: "{searchQuery}"</span>
-        ) : (
-          <span>{categoryTitle || "Tất cả sản phẩm"}</span>
-        )}
-      </div>
-
-      <div className={cx("wrapper")}>
-        <div className={cx("sidebar")}>
-          <SidebarProducts
-            onBrandChange={handleBrandChange}
-            onPriceChange={handlePriceChange}
-          />
+  const renderProducts = () => {
+    if (isLoading) return <Loading />;
+    if (isError) {
+      return (
+        <Result
+          status="warning"
+          title="Không tải được sản phẩm"
+          extra={<Button onClick={() => refetch()}>Thử lại</Button>}
+        />
+      );
+    }
+    if (products.length === 0) {
+      return (
+        <Empty className={cx("empty")} description="Không tìm thấy sản phẩm nào">
+          {filterCount > 0 ? (
+            <Button type="primary" onClick={clearFilters}>
+              Xóa bộ lọc
+            </Button>
+          ) : (
+            <Link to="/products">
+              <Button type="primary">Xem tất cả sản phẩm</Button>
+            </Link>
+          )}
+        </Empty>
+      );
+    }
+    return (
+      <>
+        <div className={cx("grid")}>
+          {visible.map((product) => (
+            <ProductCard key={product.id} data={product} fluid />
+          ))}
         </div>
+        <Pagination
+          className={cx("pagination")}
+          align="center"
+          current={page}
+          pageSize={PAGE_SIZE}
+          total={products.length}
+          showSizeChanger={false}
+          hideOnSinglePage
+          onChange={goToPage}
+        />
+      </>
+    );
+  };
 
-        <div className={cx("main-content")}>
-          <div className={cx("content-header")}>
+  return (
+    <div className={cx("wrapper")}>
+      <Breadcrumb
+        items={[{ title: <Link to="/">Trang chủ</Link> }, { title }]}
+      />
+
+      <div className={cx("container")}>
+        {isWide && (
+          <Card className={cx("sidebar")} title="Bộ lọc" extra={clearButton}>
+            {filterPanel}
+          </Card>
+        )}
+
+        <Card className={cx("main")}>
+          <div className={cx("header")}>
             <h1 className={cx("title")}>
-              {searchQuery
-                ? `Kết quả tìm kiếm: "${searchQuery}"`
-                : categoryTitle && !loading
-                  ? `Danh sách sản phẩm: ${categoryTitle}`
-                  : "Danh sách sản phẩm"}
-            </h1>
-
-            <div className={cx("advanced-filter")}>
-              <button
-                className={cx("advanced-filter-btn")}
-                onClick={() => setShowFilter(true)}
-              >
-                <FontAwesomeIcon icon={faFilter} /> Bộ lọc nâng cao
-              </button>
-              {showFilter && (
-                <div
-                  className={cx("mobile-sidebar")}
-                  onClick={() => setShowFilter(false)}
-                >
-                  <div
-                    className={cx("sidebar-content")}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      className={cx("close-sidebar")}
-                      onClick={() => setShowFilter(false)}
-                    >
-                      <FontAwesomeIcon icon={faClose} /> Đóng bộ lọc
-                    </button>
-                    <SidebarProducts
-                      onBrandChange={handleBrandChange}
-                      onPriceChange={handlePriceChange}
-                      onApply={() => setShowFilter(false)}
-                    />
-                  </div>
-                </div>
+              {title}
+              {!isLoading && !isError && (
+                <span className={cx("count")}>{products.length} sản phẩm</span>
               )}
-            </div>
-
-            <div className={cx("filter-buttons")}>
-              <button
-                className={cx("filter-btn", {
-                  active: sortType === "bestseller",
-                })}
-                onClick={() => handleSort("bestseller")}
-              >
-                <FontAwesomeIcon icon={faFire} /> Bán chạy
-              </button>
-              <button
-                className={cx("filter-btn", { active: sortType === "newest" })}
-                onClick={() => handleSort("newest")}
-              >
-                <FontAwesomeIcon icon={faClock} /> Mới nhất
-              </button>
-              <button
-                className={cx("filter-btn", {
-                  active: sortType === "price-desc",
-                })}
-                onClick={() => handleSort("price-desc")}
-              >
-                <FontAwesomeIcon icon={faArrowDown} /> Giá giảm dần
-              </button>
-              <button
-                className={cx("filter-btn", {
-                  active: sortType === "price-asc",
-                })}
-                onClick={() => handleSort("price-asc")}
-              >
-                <FontAwesomeIcon icon={faArrowUp} /> Giá tăng dần
-              </button>
-            </div>
-          </div>
-
-          <div className={cx("products-container")}>
-            {loading ? (
-              <div className={cx("loading-overlay")}>
-                <Loading />
-              </div>
-            ) : isError ? (
-              <p className={cx("empty")}>
-                Không tải được sản phẩm. Vui lòng thử lại sau.
-              </p>
-            ) : currentProducts.length === 0 ? (
-              <p className={cx("empty")}>Không tìm thấy sản phẩm nào.</p>
+            </h1>
+            {isWide ? (
+              <Segmented
+                options={SORT_OPTIONS}
+                value={filters.sortType}
+                onChange={(sort) => change({ sort })}
+              />
             ) : (
-              <>
-                <div className={cx("products-grid")}>
-                  {currentProducts.map((product) => (
-                    <ProductCard key={product.id} data={product} />
-                  ))}
-                </div>
-
-                {totalPages > 1 && (
-                  <div className={cx("pagination")}>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                      (pageNum) => (
-                        <button
-                          key={pageNum}
-                          className={cx("page-button", {
-                            active: currentPage === pageNum,
-                          })}
-                          onClick={() => handlePageChange(pageNum)}
-                        >
-                          {pageNum}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-              </>
+              <div className={cx("toolbar")}>
+                <Button
+                  icon={<FontAwesomeIcon icon={faFilter} />}
+                  onClick={() => setIsFilterOpen(true)}
+                >
+                  Bộ lọc{filterCount > 0 && ` (${filterCount})`}
+                </Button>
+                <Select
+                  aria-label="Sắp xếp"
+                  options={SORT_OPTIONS}
+                  value={filters.sortType}
+                  onChange={(sort) => change({ sort })}
+                  style={{ flex: 1, maxWidth: 200 }}
+                />
+              </div>
             )}
           </div>
-        </div>
+          {renderProducts()}
+        </Card>
       </div>
+
+      <Drawer
+        title="Bộ lọc"
+        extra={clearButton}
+        open={isFilterOpen && !isWide}
+        onClose={() => setIsFilterOpen(false)}
+        size={320}
+        footer={
+          <Button type="primary" block onClick={() => setIsFilterOpen(false)}>
+            Xem {products.length} sản phẩm
+          </Button>
+        }
+      >
+        {filterPanel}
+      </Drawer>
     </div>
   );
 }

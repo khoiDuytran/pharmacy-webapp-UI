@@ -1,4 +1,4 @@
-import filterProducts from "./filterProducts";
+import filterProducts, { countBrands } from "./filterProducts";
 
 const make = (id, price, salePrice, extra) => ({ id, price, salePrice, ...extra });
 const ids = (list) => list.map((p) => p.id);
@@ -32,4 +32,15 @@ test("bán chạy, mới nhất, danh mục và thương hiệu", () => {
 test("không sửa mảng đầu vào", () => {
   filterProducts(products, { sortType: "newest" });
   expect(ids(products)).toEqual(["a", "b", "c"]);
+});
+
+test("đếm thương hiệu theo danh mục, giữ hãng đang chọn", () => {
+  expect(countBrands(products)).toEqual([
+    { name: "M", count: 1 },
+    { name: "N", count: 1 },
+  ]);
+  expect(countBrands(products, { categorySlug: "x", brands: ["N"] })).toEqual([
+    { name: "M", count: 1 },
+    { name: "N", count: 0 },
+  ]);
 });
