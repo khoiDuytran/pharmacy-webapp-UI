@@ -2,14 +2,12 @@ import { Link } from "react-router-dom";
 import PropTypes from "prop-types";
 import classNames from "classnames/bind";
 
+import { getSalePrice } from "../../utils/pricing";
 import styles from "./ProductItem.module.scss";
 
 const cx = classNames.bind(styles);
 function ProductItem({ data }) {
   const hasDiscount = data.percentDiscount > 0;
-  const discountedPrice = hasDiscount
-    ? data.price * (1 - data.percentDiscount / 100)
-    : data.price;
   return (
     <div className={cx("wrapper")}>
       <Link to={`/product/${data.id}`} className={cx("overlay")}>
@@ -37,7 +35,7 @@ function ProductItem({ data }) {
             )}
           </div>
           <div className={cx("price")}>
-            {discountedPrice.toLocaleString("vi-VN")} ₫
+            {getSalePrice(data).toLocaleString("vi-VN")} ₫
           </div>
         </div>
       </div>

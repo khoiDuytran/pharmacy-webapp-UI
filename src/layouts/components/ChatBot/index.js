@@ -9,6 +9,7 @@ import styles from "./ChatBot.module.scss";
 // import image from "../../../assets/images/AI.png";
 import image from "../../../assets/images/chatbotAI.png";
 import { Wrapper as PopperWrapper } from "../../../components/Popper";
+import { setChatSessionId } from "../../../utils/session";
 import { getChatbotResponse } from "../../../services/chatbotService";
 import logoIcon from "../../../assets/images/iconLogo.png";
 
@@ -40,7 +41,7 @@ function ChatBot() {
 
   if (!sessionId.current) {
     const id = crypto.randomUUID();
-    localStorage.setItem("chat_session_id", id);
+    setChatSessionId(id);
     sessionId.current = id;
   }
 

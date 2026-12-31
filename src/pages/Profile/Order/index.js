@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import classNames from "classnames/bind";
 import { Link } from "react-router-dom";
 
 import styles from "./Order.module.scss";
-import { getProduct } from "../../../services/productService";
+import { useCatalog } from "../../../hooks/useCatalog";
 import {
   getMyOrders,
   cancelOrder,
@@ -59,7 +59,8 @@ const PAYMENT_LABEL = { 1: "Thanh toán khi nhận hàng", 2: "VNPay" };
 const PREVIEW_COUNT = 2; // số sản phẩm hiển thị mặc định
 
 function Order() {
-  const [orders, setOrders] = useState([]);
+  const [rawOrders, setOrders] = useState([]);
+  const { products } = useCatalog();
   const [activeTab, setActiveTab] = useState(STATUS.ALL);
   const [isLoading, setIsLoading] = useState(true);
   const [actionId, setActionId] = useState(null);
@@ -69,36 +70,11 @@ function Order() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [ordersRes, productsRes] = await Promise.all([
-          getMyOrders(),
-          getProduct(),
-        ]);
-
-        const productList = Array.isArray(productsRes)
-          ? productsRes
-          : productsRes?.data || [];
-
-        const enriched = (Array.isArray(ordersRes) ? ordersRes : []).map(
-          (order) => {
-            const productEntries = order.products
-              ? Object.entries(order.products).map(([productId, qty]) => {
-                  const detail = productList.find((p) => p.id === productId);
-                  return {
-                    id: productId,
-                    quantity: qty,
-                    name: detail?.name || "Sản phẩm",
-                    price: detail?.price || 0,
-                    percentDiscount: detail?.percentDiscount || 0,
-                    image: detail?.urlImages?.[0] || detail?.image || "",
-                  };
-                })
-              : [];
-            return { ...order, productDetails: productEntries };
-          },
-        );
+        const ordersRes = await getMyOrders();
+        const list = Array.isArray(ordersRes) ? ordersRes : [];
 
         // Lọc bỏ đơn VNPay chưa thanh toán (tránh hiển thị đơn treo)
-        const filteredOrders = enriched.filter(
+        const filteredOrders = list.filter(
           (o) =>
             !(
               o.paymentMethod === 2 &&
@@ -115,6 +91,26 @@ function Order() {
     };
     load();
   }, []);
+
+  // Đơn hiện ngay, tên và ảnh sản phẩm điền vào khi danh mục tải xong
+  const orders = useMemo(
+    () =>
+      rawOrders.map((order) => ({
+        ...order,
+        productDetails: Object.entries(order.products || {}).map(
+          ([id, quantity]) => {
+            const detail = products.find((p) => p.id === id);
+            return {
+              id,
+              quantity,
+              name: detail?.name || "Sản phẩm",
+              image: detail?.urlImages?.[0] || detail?.image || "",
+            };
+          },
+        ),
+      })),
+    [rawOrders, products],
+  );
 
   const filtered =
     activeTab === STATUS.ALL

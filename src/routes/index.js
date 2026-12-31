@@ -1,5 +1,6 @@
+import { lazy } from "react";
+
 import config from "../configs";
-import Cart from "../pages/Cart";
 import Home from "../pages/Home";
 import Login from "../pages/Login";
 import ProductsList from "../pages/ProductsList";
@@ -13,6 +14,9 @@ import Payment from "../pages/Payment";
 import Location from "../pages/Location";
 import PaymentResult from "../pages/Payment/PaymentResult";
 import SuperHotDeal from "../pages/SuperHotDeal";
+
+// Trang dùng antd được tải riêng để không làm nặng lần mở web đầu tiên
+const Cart = lazy(() => import("../pages/Cart"));
 
 const publicRoutes = [
   { path: config.routes.home, component: Home },

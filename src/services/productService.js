@@ -6,6 +6,7 @@ export const getProduct = async () => {
     return res;
   } catch (error) {
     console.log(error);
+    throw error;
   }
 };
 
@@ -16,5 +17,6 @@ export const getProductById = async (id) => {
     return response.data;
   } catch (error) {
     console.log(error);
+    throw error;
   }
 };

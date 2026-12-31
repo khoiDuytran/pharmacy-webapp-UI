@@ -9,8 +9,7 @@ import {
   faHouseMedicalCircleCheck,
   faTags,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useState } from "react";
-import { getAllTags } from "../../../services/tagService";
+import { useTags } from "../../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
@@ -45,22 +44,7 @@ const TAG_CONFIG = {
 
 function TagsContent() {
   const navigate = useNavigate();
-  const [tags, setTags] = useState([]);
-
-  useEffect(() => {
-    const getTags = async () => {
-      try {
-        const res = await getAllTags();
-
-        if (!res?.success) return;
-        setTags(res.data);
-      } catch (error) {
-        console.error("Lỗi khi lấy tags:", error);
-        setTags([]);
-      }
-    };
-    getTags();
-  }, []);
+  const tags = useTags();
 
   const visibleTags = tags
     .filter((s) => s.enabled)

@@ -1,11 +1,11 @@
 import classNames from "classnames/bind";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAngleRight } from "@fortawesome/free-solid-svg-icons";
 
 import styles from "./ProductDetail.module.scss";
-import { getProduct, getProductById } from "../../services/productService";
+import { useCatalog, useProduct } from "../../hooks/useCatalog";
 import Button from "../../components/Button";
 import CardContent from "../../layouts/components/CardContent";
 import { addProductToCart } from "../../services/cartService";
@@ -13,34 +13,30 @@ import Loading from "../../components/Loading";
 import { ToastContext } from "../../contexts/ToastProvider";
 import CountDown from "../../components/CountDown";
 import hotIcon from "../../assets/images/hot-sale-icon.png";
-import { getAllEvent } from "../../services/eventService";
 
 const cx = classNames.bind(styles);
 
 function ProductDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [productDetail, setProductDetail] = useState();
-  const [otherProducts, setOtherProducts] = useState([]);
+  const {
+    product: productDetail,
+    flashSale,
+    isLoading: loading,
+  } = useProduct(id);
+  const { products: allProducts, isLoading: loadingOther } = useCatalog();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
-  const [status, setStatus] = useState(false);
   const [showMagnifier, setShowMagnifier] = useState(false);
-  const [stock, setStock] = useState(0);
-  const [hasDiscount, setHasDiscount] = useState(false);
-  const [discountedPrice, setDiscountedPrice] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loadingOther, setLoadingOther] = useState(true);
   const { toast } = useContext(ToastContext);
-  const [isFSItem, setIsFSItem] = useState(false);
-  // const [isFSActive, setIsFSActive] = useState(true);
-  // const [isFSUpcoming, setIsFSUpcoming] = useState(false);
-  // const [endDate, setEndDate] = useState();
-  // const [startDate, setStartDate] = useState();
-  const [countdownLabel, setCountdownLabel] = useState("Hết sau:");
-  const [countdownTime, setCountdownTime] = useState();
-  // const [isEventActive, setIsEventActive] = useState(true);
-  const [eventProducts, setEventProducts] = useState([]);
+
+  const stock = productDetail
+    ? productDetail.quantity - productDetail.purchaseCount
+    : 0;
+  const status = stock > 0;
+  const hasDiscount = productDetail?.percentDiscount > 0;
+  const countdownLabel =
+    flashSale?.phase === "upcoming" ? "BẮT ĐẦU SAU:" : "KẾT THÚC SAU:";
 
   // Tối ưu zoom: tránh setState liên tục khi mousemove.
   const magnifierImgRef = useRef(null);
@@ -74,131 +70,20 @@ function ProductDetail() {
   }, []);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const [productData, falshSaleRes] = await Promise.all([
-          getProductById(id),
-          getAllEvent(),
-        ]);
-
-        const flashSaleActiceArray = falshSaleRes.filter((f) => f.active);
-
-        const flashSaleActice = flashSaleActiceArray[0];
-
-        setEventProducts(flashSaleActice?.productIds || []);
-
-        const productId = productData.id;
-
-        const isInFlashSale =
-          flashSaleActice?.productIds?.includes(productId) ?? false;
-
-        let eventActive = true;
-
-        // Kiểm tra trạng thái event
-        if (flashSaleActice) {
-          const now = new Date();
-          const start = flashSaleActice.startDate
-            ? new Date(flashSaleActice.startDate)
-            : null;
-          const end = flashSaleActice.endDate
-            ? new Date(flashSaleActice.endDate)
-            : null;
-
-          // Xác định label và countdown time dựa trên thời gian
-          if (start && now < start) {
-            // Chưa bắt đầu
-            setCountdownLabel("BẮT ĐẦU SAU:");
-            setCountdownTime(flashSaleActice.startDate);
-            eventActive = false;
-          } else if (end && now < end) {
-            // Đang hoạt động
-            setCountdownLabel("KẾT THÚC SAU:");
-            setCountdownTime(flashSaleActice.endDate);
-            eventActive = true;
-          } else {
-            // Đã kết thúc hoặc không có time info
-            setCountdownLabel("KẾT THÚC SAU:");
-            setCountdownTime(flashSaleActice.endDate);
-            eventActive = false;
-          }
-        }
-
-        const effectiveDiscount = isInFlashSale
-          ? eventActive
-            ? Math.max(
-                productData.percentDiscount || 0,
-                flashSaleActice.discountPercent,
-              )
-            : productData.percentDiscount || 0
-          : productData.percentDiscount || 0;
-
-        setProductDetail(productData);
-        setIsFSItem(isInFlashSale);
-        // setEndDate(flashSaleActice?.endDate);
-        // setStartDate(flashSaleActice?.startDate || null);
-        setSelectedImageIndex(0);
-        setPurchaseQuantity(1);
-
-        const hasDisc = effectiveDiscount > 0;
-        setHasDiscount(hasDisc);
-        setDiscountedPrice(
-          hasDisc
-            ? productData.price * (1 - effectiveDiscount / 100)
-            : productData.price,
-        );
-        // Lưu lại để dùng khi mua ngay
-        productData._effectiveDiscount = effectiveDiscount;
-
-        setStock(productData.quantity - productData.purchaseCount);
-        setStatus(productData.quantity - productData.purchaseCount > 0);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
+    setSelectedImageIndex(0);
+    setPurchaseQuantity(1);
   }, [id]);
 
-  useEffect(() => {
-    const fetchOtherProducts = async () => {
-      try {
-        if (!productDetail) return;
-
-        const response = await getProduct();
-        if (!response) return;
-
-        const list = Array.isArray(response)
-          ? response
-          : Array.isArray(response.data)
-            ? response.data
-            : [];
-
-        const res = [...list];
-
-        const filtered = res.filter((item) => !eventProducts.includes(item.id));
-
-        const products = filtered.filter(
-          (item) => item.id !== productDetail.id,
-        );
-
-        const shuffled = products
-          .map((item) => ({ item, sort: Math.random() }))
-          .sort((a, b) => a.sort - b.sort)
-          .map(({ item }) => item)
-          .slice(0, 5);
-
-        setOtherProducts(shuffled);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoadingOther(false);
-      }
-    };
-
-    fetchOtherProducts();
-  }, [productDetail, eventProducts]);
+  const otherProducts = useMemo(
+    () =>
+      allProducts
+        .filter((item) => item.id !== id && !item.isInFlashSale)
+        .map((item) => ({ item, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map(({ item }) => item)
+        .slice(0, 5),
+    [allProducts, id],
+  );
 
   const mainImage = productDetail?.urlImages?.[selectedImageIndex];
   const allImages = productDetail?.urlImages || [];
@@ -316,8 +201,7 @@ function ProductDetail() {
       id: productDetail.id,
       name: productDetail.name,
       price: productDetail.price,
-      percentDiscount:
-        productDetail._effectiveDiscount ?? productDetail.percentDiscount ?? 0,
+      percentDiscount: productDetail.percentDiscount,
       image: productDetail.urlImages?.[0] || "",
       quantity: purchaseQuantity,
     };
@@ -374,7 +258,7 @@ function ProductDetail() {
               <h1 className={cx("product-name")}>{productDetail?.name}</h1>
               <p className={cx("product-manufacturer")}>
                 {"Thương hiệu: "}
-                {productDetail?.manufacturer.name}
+                {productDetail?.manufacturer?.name}
               </p>
               <p className={cx("product-quantity")}>
                 {"Tình trạng: "}
@@ -386,7 +270,7 @@ function ProductDetail() {
                 Số lượng có sẵn: {stock}
               </p>
 
-              {isFSItem ? (
+              {productDetail.isInFlashSale ? (
                 <div className={cx("fs-price-group")}>
                   <div className={cx("hot-sale")}>
                     <div className={cx("hot-sale-left")}>
@@ -394,14 +278,13 @@ function ProductDetail() {
                         <img src={hotIcon} alt="hot-sale" />
                       </div>
                       <div className={cx("hot-sale-title")}>
-                        FLASH SALE {countdownLabel}
+                        FLASH SALE {flashSale.countdownTo && countdownLabel}
                       </div>
                     </div>
                     <div className={cx("hot-sale-right")}>
-                      {/* <div className={cx("countdown-label")}>
-                        {countdownLabel}
-                      </div> */}
-                      <CountDown small endDate={countdownTime} />
+                      {flashSale.countdownTo && (
+                        <CountDown small endDate={flashSale.countdownTo} />
+                      )}
                     </div>
                   </div>
 
@@ -418,14 +301,13 @@ function ProductDetail() {
                       {hasDiscount && (
                         <div className={cx("discount-tag")}>
                           -
-                          {productDetail._effectiveDiscount ??
-                            productDetail.percentDiscount}
+                          {productDetail.percentDiscount}
                           %
                         </div>
                       )}
                     </div>
                     <div className={cx("product-price")}>
-                      {discountedPrice.toLocaleString("vi-VN")} ₫
+                      {productDetail.salePrice.toLocaleString("vi-VN")} ₫
                     </div>
                   </div>
                 </div>
@@ -441,15 +323,14 @@ function ProductDetail() {
                     {hasDiscount && (
                       <div className={cx("discount-tag")}>
                         -
-                        {productDetail._effectiveDiscount ??
-                          productDetail.percentDiscount}
+                        {productDetail.percentDiscount}
                         %
                       </div>
                     )}
                   </div>
 
                   <div className={cx("product-price")}>
-                    {discountedPrice.toLocaleString("vi-VN")} ₫
+                    {productDetail.salePrice.toLocaleString("vi-VN")} ₫
                   </div>
                 </div>
               )}
@@ -524,7 +405,7 @@ function ProductDetail() {
           </div>
 
           <div className={cx("other-product-box")}>
-            {loadingOther || loading ? (
+            {loadingOther ? (
               <Loading />
             ) : otherProducts.length > 0 ? (
               <CardContent
@@ -537,8 +418,10 @@ function ProductDetail() {
             )}
           </div>
         </>
-      ) : (
+      ) : loading ? (
         <Loading />
+      ) : (
+        <p>Không tải được sản phẩm này. Vui lòng thử lại sau.</p>
       )}
     </div>
   );

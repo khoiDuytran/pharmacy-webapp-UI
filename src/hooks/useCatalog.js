@@ -1,0 +1,127 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+
+import { getProduct, getProductById } from "../services/productService";
+import { getAllEvent } from "../services/eventService";
+import { getAllCategories } from "../services/categoryService";
+import { getAllManufacturs } from "../services/manufactorsService";
+import { getAllSections } from "../services/sectionService";
+import { getAllTags } from "../services/tagService";
+import search from "../services/searchService";
+import { pickFlashSale, priceProduct } from "../utils/pricing";
+import { CATALOG } from "../utils/queryClient";
+
+const EMPTY = [];
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
+const listOf = (value) => (Array.isArray(value) ? value : EMPTY);
+
+const unwrap = (load) => async () => {
+  const res = await load();
+  if (!res?.success) throw new Error(res?.message || "Không tải được dữ liệu");
+  return listOf(res.data);
+};
+
+const productsQuery = {
+  queryKey: [CATALOG, "products"],
+  queryFn: unwrap(getProduct),
+};
+
+/**
+ * Flash sale đang áp dụng, tự cập nhật khi tới giờ bắt đầu/kết thúc.
+ * API event lỗi thì coi như không có flash sale, không chặn việc xem hàng.
+ */
+export const useFlashSale = () => {
+  const { data: events, isPending } = useQuery({
+    queryKey: [CATALOG, "events"],
+    queryFn: async () => listOf(await getAllEvent()),
+  });
+  const [now, setNow] = useState(Date.now);
+  const flashSale = useMemo(() => pickFlashSale(events, now), [events, now]);
+  const changesAt = flashSale?.changesAt;
+
+  useEffect(() => {
+    if (!changesAt) return undefined;
+    const delay = Math.min(Math.max(changesAt - Date.now(), 0), MAX_TIMEOUT);
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [changesAt, now]);
+
+  return { flashSale, isLoading: isPending };
+};
+
+/** Toàn bộ sản phẩm đã áp giá, theo thứ tự API trả về. */
+export const useCatalog = () => {
+  const { flashSale, isLoading: isLoadingEvents } = useFlashSale();
+  const { data, isPending, isError, refetch } = useQuery(productsQuery);
+
+  const products = useMemo(
+    () => listOf(data).map((p) => priceProduct(p, flashSale)),
+    [data, flashSale],
+  );
+
+  return {
+    products,
+    flashSale,
+    isLoading: isPending || isLoadingEvents,
+    isError: isError && !data,
+    refetch,
+  };
+};
+
+/** Một sản phẩm đã áp giá; hiện ngay từ danh sách trong cache nếu có. */
+export const useProduct = (id) => {
+  const { flashSale, isLoading: isLoadingEvents } = useFlashSale();
+  const { data: list } = useQuery({ ...productsQuery, enabled: false });
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["product", id],
+    queryFn: async () => (await getProductById(id)) ?? null,
+    placeholderData: () => list?.find((p) => (p._id || p.id) === id),
+  });
+
+  const product = useMemo(
+    () => (data ? priceProduct(data, flashSale) : null),
+    [data, flashSale],
+  );
+
+  return {
+    product,
+    flashSale,
+    isLoading: isPending || isLoadingEvents,
+    isError: isError && !data,
+  };
+};
+
+/** Kết quả tìm kiếm đã áp giá. */
+export const useProductSearch = (name) => {
+  const keyword = (name || "").trim();
+  const { flashSale } = useFlashSale();
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["search", keyword],
+    queryFn: async () => listOf(await search(keyword)),
+    enabled: keyword !== "",
+  });
+
+  const products = useMemo(
+    () => listOf(data).map((p) => priceProduct(p, flashSale)),
+    [data, flashSale],
+  );
+
+  return { products, isLoading: keyword !== "" && isPending, isError };
+};
+
+const usePublicList = (name, queryFn) => {
+  const { data } = useQuery({ queryKey: [CATALOG, name], queryFn });
+  return data || EMPTY;
+};
+
+const fetchCategories = async () => listOf(await getAllCategories());
+const fetchManufacturers = async () => listOf(await getAllManufacturs());
+const fetchSections = unwrap(getAllSections);
+const fetchTags = unwrap(getAllTags);
+
+export const useCategories = () => usePublicList("categories", fetchCategories);
+export const useManufacturers = () =>
+  usePublicList("manufacturers", fetchManufacturers);
+export const useSections = () => usePublicList("sections", fetchSections);
+export const useTags = () => usePublicList("tags", fetchTags);

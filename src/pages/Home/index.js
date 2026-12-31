@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import classNames from "classnames/bind";
 
 import CardContent from "../../layouts/components/CardContent";
 import styles from "./Home.module.scss";
 import BlogContent from "../../layouts/components/BlogContent";
-import { getProduct } from "../../services/productService";
 import Loading from "../../components/Loading";
 import webBanner from "../../assets/images/web-banner.png";
 import webBanner2 from "../../assets/images/web-banner2.png";
@@ -12,9 +11,8 @@ import mobileBanner from "../../assets/images/mobile-banner.png";
 import HeroBanner from "../../layouts/components/HeroBanner";
 import Event from "../../layouts/components/Event";
 import TagsContent from "../../layouts/components/TagsContent";
-import { getAllEvent } from "../../services/eventService";
 import BannerGrid from "../../layouts/components/BannerGrid";
-import { getAllSections } from "../../services/sectionService";
+import { useCatalog, useSections } from "../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
@@ -52,13 +50,9 @@ const blogs = [
 ];
 
 function Home() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [eventTime, setEventTime] = useState(null);
-  const [eventStartDate, setEventStartDate] = useState(null);
-  const [eventProducts, setEventProducts] = useState([]);
+  const { products: allProducts, flashSale, isLoading: loading } = useCatalog();
+  const sections = useSections();
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-  const [sections, setSections] = useState([]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
@@ -66,107 +60,28 @@ function Home() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  useEffect(() => {
-    const getSections = async () => {
-      try {
-        const res = await getAllSections();
-
-        console.log(res);
-
-        if (!res?.success) return;
-        setSections(res.data);
-      } catch (error) {
-        console.error(error);
-        setSections([]);
-      }
-    };
-    getSections();
-  }, []);
-
   const visibleSections = sections
-    .filter((s) => s.enabled)
+    .filter((s) => s.enabled) // filter tạo mảng mới nên sort không đụng cache
     .sort((a, b) => a.order - b.order);
 
-  // useEffect(() => {
-  //   const getAllProducts = async () => {
-  //     try {
-  //       const res = await getProduct();
-  //       if (!res) return;
-  //       setProducts(res.data);
-  //     } catch (error) {
-  //       console.error(error);
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
-
-  //   getAllProducts();
-  // }, []);
-
-  const fetchProducts = useCallback(async () => {
-    try {
-      const [productRes, eventsRes] = await Promise.all([
-        getProduct(),
-        getAllEvent(),
-      ]);
-
-      if (!productRes?.success || !productRes?.data?.length) {
-        return setProducts([]);
-      }
-
-      const AllProducts = Array.isArray(productRes)
-        ? productRes
-        : Array.isArray(productRes.data)
-          ? productRes.data
-          : [];
-      const AllEvents = Array.isArray(eventsRes) ? eventsRes : [];
-      const EventActive = AllEvents.filter((e) => e.active);
-
-      if (EventActive.length === 0) return null;
-
-      const activeEvent = EventActive[0];
-
-      setEventTime(activeEvent.endDate);
-      setEventStartDate(activeEvent.startDate || null);
-
-      // Lấy sản phẩm trong event, override percentDiscount bằng discountPercent của event
-      const eventProducts = (activeEvent?.productIds || [])
-        .map((id) => {
-          const product = AllProducts.find((p) => (p._id || p.id) === id);
-          if (!product) return null;
-          return {
-            ...product,
-            percentDiscount:
-              activeEvent.discountPercent || product.percentDiscount,
-          };
-        })
-        .filter(Boolean);
-
-      setEventProducts([...eventProducts]);
-
-      const listProducts = AllProducts.filter(
-        (p) =>
-          !eventProducts.some((ep) => (ep._id || ep.id) === (p._id || p.id)),
-      );
-
-      setProducts([...listProducts]);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
-
-  const discountProduct = products
-    ? products.sort((p, q) => q.percentDiscount - p.percentDiscount).slice(0, 8)
-    : [];
-  const otherProduct = products
-    ? products.filter((p) => p.purchaseCount < 11).slice(8)
-    : [];
+  // Event đã kết thúc thì sản phẩm của nó quay lại các mục bình thường
+  const eventProducts = useMemo(
+    () =>
+      (flashSale?.productIds || [])
+        .map((id) => allProducts.find((p) => p.id === id))
+        .filter(Boolean),
+    [allProducts, flashSale],
+  );
+  const products = useMemo(
+    () => allProducts.filter((p) => !p.isInFlashSale),
+    [allProducts],
+  );
+  const byDiscount = useMemo(
+    () => [...products].sort((p, q) => q.percentDiscount - p.percentDiscount),
+    [products],
+  );
+  const discountProduct = byDiscount.slice(0, 8);
+  const otherProduct = byDiscount.filter((p) => p.purchaseCount < 11).slice(8);
 
   const renderSection = (section) => {
     switch (section.type) {
@@ -193,16 +108,13 @@ function Home() {
         );
 
       case "event":
+        if (!loading && !flashSale) return null;
         return (
           <section className={cx("section")}>
             {loading ? (
               <Loading />
             ) : (
-              <Event
-                eventProducts={eventProducts || []}
-                activeTime={eventTime || null}
-                startDate={eventStartDate}
-              />
+              <Event flashSale={flashSale} products={eventProducts} />
             )}
           </section>
         );

@@ -7,11 +7,9 @@ import {
   faSignOut,
   faUser,
 } from "@fortawesome/free-solid-svg-icons";
-import Cookies from "js-cookie";
 
 import styles from "./Sidebar.module.scss";
-import { logout } from "../../../services/authService";
-import { deleteChatbotSession } from "../../../services/chatbotService";
+import signOut from "../../../services/signOut";
 
 const cx = classNames.bind(styles);
 
@@ -36,21 +34,6 @@ function Sidebar() {
     },
   ];
 
-  const handleLogout = () => {
-    try {
-      logout();
-      const sessionId = localStorage.getItem("chat_session_id");
-      if (sessionId) deleteChatbotSession(sessionId);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      Cookies.remove("token");
-      localStorage.removeItem("username");
-      localStorage.removeItem("chat_session_id");
-      window.location.href = "/";
-    }
-  };
-
   return (
     <div className={cx("wrapper")}>
       <div className={cx("items")}>
@@ -73,7 +56,7 @@ function Sidebar() {
         ))}
       </div>
       <div className={cx("logout-btn")}>
-        <button className={cx("item-logout")} onClick={handleLogout}>
+        <button className={cx("item-logout")} onClick={() => signOut()}>
           <FontAwesomeIcon icon={faSignOut} />
           <span className={cx("title")}>Đăng xuất</span>
         </button>

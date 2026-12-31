@@ -12,7 +12,6 @@ function CardContent({
   flashsale = false,
   title,
   products = [],
-  isFlashSaleUpcoming = false,
 }) {
   const listRef = useRef(null);
   const [filterType, setFilterType] = useState("most-bought"); // "search" | "most-bought" | "newest"
@@ -101,7 +100,7 @@ function CardContent({
       <div className={cx("container")}>
         <div className={cx("list")} ref={listRef}>
           {sortedProducts.map((item) => (
-            <ProductCard key={item.id} data={item} isFlashSaleUpcoming={isFlashSaleUpcoming} />
+            <ProductCard key={item.id} data={item} />
           ))}
         </div>
       </div>

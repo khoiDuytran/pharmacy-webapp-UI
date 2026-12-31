@@ -3,14 +3,14 @@ import classNames from "classnames/bind";
 import styles from "./SidebarProducts.module.scss";
 import useDebounce from "../../../../hooks/useDebounce";
 import Button from "../../../../components/Button";
-import { getAllManufacturs } from "../../../../services/manufactorsService";
+import { useManufacturers } from "../../../../hooks/useCatalog";
 
 const cx = classNames.bind(styles);
 
 function SidebarProducts({ onBrandChange, onPriceChange, onApply }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState([]);
-  const [allBrand, setAllBrand] = useState([]);
+  const allBrand = useManufacturers();
   const [priceOption, setPriceOption] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -27,21 +27,6 @@ function SidebarProducts({ onBrandChange, onPriceChange, onApply }) {
   };
 
   const debouncedQuery = useDebounce(query, 250);
-
-  useEffect(() => {
-    const fetchBrand = async () => {
-      try {
-        const res = await getAllManufacturs();
-
-        if (!res) return;
-
-        setAllBrand(res);
-      } catch (error) {
-        console.error(error);
-      }
-    };
-    fetchBrand();
-  }, []);
 
   const filteredBrands = useMemo(() => {
     if (!debouncedQuery.trim()) return allBrand;

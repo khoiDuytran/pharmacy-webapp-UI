@@ -1,613 +1,321 @@
-import { useState, useEffect, useCallback, useContext } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import classNames from "classnames/bind";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faAngleDown,
-  faAngleRight,
-  faAngleUp,
-  faCheck,
-  faEdit,
-  faTrash,
-  faTruckFast,
-} from "@fortawesome/free-solid-svg-icons";
+  Breadcrumb,
+  Button,
+  Card,
+  Empty,
+  Grid,
+  InputNumber,
+  Popconfirm,
+  Result,
+  Table,
+  Tag,
+} from "antd";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faTrash, faTruckFast } from "@fortawesome/free-solid-svg-icons";
 
 import styles from "./Cart.module.scss";
 import emptyCartImage from "../../assets/images/empty-cart.png";
-import {
-  getCart,
-  addProductToCart,
-  decreaseProductFormCart,
-  removeProductFromCart,
-} from "../../services/cartService";
-import { getProduct } from "../../services/productService";
 import Loading from "../../components/Loading";
-import { ToastContext } from "../../contexts/ToastProvider";
-import { getAllEvent } from "../../services/eventService";
+import { useCatalog } from "../../hooks/useCatalog";
+import { getSalePrice } from "../../utils/pricing";
+import useCart from "./useCart";
 
 const cx = classNames.bind(styles);
 
+const formatPrice = (value) => `${value.toLocaleString("vi-VN")} ₫`;
+
+function Price({ item }) {
+  if (!item.isAvailable) return null;
+  return (
+    <div className={cx("price")}>
+      {item.percentDiscount > 0 && (
+        <div className={cx("old-price")}>
+          <del>{formatPrice(item.price)}</del>
+          <Tag color="error">-{item.percentDiscount}%</Tag>
+        </div>
+      )}
+      <span className={cx("sale-price")}>{formatPrice(item.salePrice)}</span>
+    </div>
+  );
+}
+
 function Cart() {
-  const [cartItems, setCartItems] = useState([]);
-  const [selectedItems, setSelectedItems] = useState(new Set());
-  const [isLoading, setIsLoading] = useState(true);
-  const [isShow, setIsShow] = useState(false);
-  const { toast } = useContext(ToastContext);
-  const [loadingItemId, setLoadingItemId] = useState(null); // id đang thực hiện action
-  const [loadingAction, setLoadingAction] = useState(false); // "increase" | "decrease" | "delete"
-  const [editingId, setEditingId] = useState(null); // id đang edit
-  const [editQty, setEditQty] = useState({}); // { [id]: qty }
-  const isEventActive = true;
+  const navigate = useNavigate();
+  const { md: isWide = true } = Grid.useBreakpoint();
+  const cart = useCart();
+  const catalog = useCatalog();
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [removingIds, setRemovingIds] = useState([]);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
 
-  const fetchCart = useCallback(async () => {
-    try {
-      const [cartRes, productsRes, flashSaleRes] = await Promise.all([
-        getCart(),
-        getProduct(),
-        getAllEvent(),
-      ]);
-
-      if (!cartRes?.success || !cartRes?.data?.items) {
-        return setCartItems([]);
-      }
-
-      const flashSaleActiceArray = flashSaleRes.filter((f) => f.active);
-      const flashSaleActice = flashSaleActiceArray[0];
-
-      let eventActive = true;
-
-      // Cập nhật thông tin event timing
-      if (flashSaleActice) {
-        const now = new Date();
-        const start = flashSaleActice.startDate
-          ? new Date(flashSaleActice.startDate)
-          : null;
-        const end = flashSaleActice.endDate
-          ? new Date(flashSaleActice.endDate)
-          : null;
-
-        // Xác định label và countdown time
-        if (start && now < start) {
-          eventActive = false;
-        } else if (end && now < end) {
-          eventActive = true;
-        } else {
-          eventActive = false;
-        }
-      }
-
-      // Chuẩn hóa danh sách sản phẩm về array
-      const productList = Array.isArray(productsRes)
-        ? productsRes
-        : Array.isArray(productsRes?.data)
-          ? productsRes.data
-          : [];
-
-      // items = { productId: quantity, ... }
-      const entries = Object.entries(cartRes.data.items);
-
-      const itemsWithDetail = entries.map(([productId, quantity]) => {
-        const product = productList.find((p) => p.id === productId);
-
-        const isInFlashSale =
-          flashSaleActice?.productIds?.includes(productId) ?? false;
-
-        const effectiveDiscount = product
-          ? isInFlashSale
-            ? eventActive
-              ? Math.max(
-                  product.percentDiscount || 0,
-                  flashSaleActice.discountPercent,
-                )
-              : product.percentDiscount || 0
-            : product.percentDiscount || 0
-          : 0;
-
+  const items = useMemo(
+    () =>
+      Object.entries(cart.quantities).map(([id, quantity]) => {
+        const product = catalog.products.find((p) => p.id === id);
         return {
-          id: productId,
+          id,
           quantity,
-          name: product?.name || "",
-          price: product?.price || 0,
+          isAvailable: !!product,
+          name: product?.name || "Sản phẩm không còn bán",
           image: product?.urlImages?.[0] || "",
-          percentDiscount: effectiveDiscount,
+          price: product?.price || 0,
+          percentDiscount: product?.percentDiscount || 0,
+          salePrice: getSalePrice(product || {}),
           stock: product?.quantity || 0,
-          isInFlashSale,
         };
-      });
+      }),
+    [cart.quantities, catalog.products],
+  );
 
-      setCartItems(itemsWithDetail);
-    } catch (error) {
-      console.error("Lỗi tải giỏ hàng:", error);
-      setCartItems([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const selected = items.filter((item) => selectedIds.includes(item.id));
+  const subtotal = selected.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const total = selected.reduce((sum, i) => sum + i.salePrice * i.quantity, 0);
 
-  useEffect(() => {
-    fetchCart();
-  }, [fetchCart]);
-
-  const emitCartUpdate = () => {
-    window.dispatchEvent(new Event("cart-updated"));
+  const handleRemove = async (ids) => {
+    setRemovingIds(ids);
+    await cart.remove(ids);
+    setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    setRemovingIds([]);
   };
 
-  // Select all
-  const handleSelectAll = (e) => {
-    if (e.target.checked) {
-      setSelectedItems(new Set(cartItems.map((item) => item.id)));
-    } else {
-      setSelectedItems(new Set());
-    }
+  const handleCheckout = async () => {
+    setIsCheckingOut(true);
+    // Số lượng vừa sửa phải lên tới server trước khi đặt hàng
+    const saved = await cart.flush();
+    setIsCheckingOut(false);
+    if (!saved) return;
+
+    localStorage.setItem(
+      "selectedProducts",
+      JSON.stringify(
+        selected.map(({ id, name, image, price, percentDiscount, quantity }) => ({
+          id,
+          name,
+          image,
+          price,
+          percentDiscount,
+          quantity,
+        })),
+      ),
+    );
+    navigate("/payment", { state: { isBuyNow: false } });
   };
 
-  const handleSelectItem = (id) => {
-    const newSelected = new Set(selectedItems);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedItems(newSelected);
-  };
-
-  // Tăng số lượng
-  const handleIncrease = async (id) => {
-    setLoadingItemId(id);
-    try {
-      const res = await addProductToCart(id, 1);
-      if (res?.success) await fetchCart();
-    } catch (error) {
-      console.error("Lỗi tăng số lượng:", error);
-    } finally {
-      setLoadingItemId(null);
-    }
-  };
-
-  // Giảm số lượng
-  const handleDecrease = async (id) => {
-    setLoadingItemId(id);
-    try {
-      const res = await decreaseProductFormCart(id, 1);
-      if (res?.success) await fetchCart();
-    } catch (error) {
-      console.error("Lỗi giảm số lượng:", error);
-    } finally {
-      setLoadingItemId(null);
-    }
-  };
-
-  // // Blur — reset về 1 nếu đang trống
-  // const handleQuantityBlur = (id) => {
-  //   const item = cartItems.find((i) => i.id === id);
-  //   if (!item || item.quantity === "") {
-  //     setCartItems((prev) =>
-  //       prev.map((i) => (i.id === id ? { ...i, quantity: 1 } : i)),
-  //     );
-  //     // Nếu server qty > 1 thì sync lại
-  //     fetchCart();
-  //   }
-  // };
-
-  const handleStartEdit = (id, currentQty) => {
-    setEditingId(id);
-    setEditQty((prev) => ({ ...prev, [id]: currentQty }));
-  };
-
-  const handleSubmitQuantity = async (id) => {
-    const item = cartItems.find((i) => i.id === id);
-    const oldQty = item?.quantity || 1;
-    const newQty = parseInt(editQty[id], 10);
-
-    // Validate
-    if (isNaN(newQty) || newQty < 1) {
-      setEditQty((prev) => ({ ...prev, [id]: oldQty })); // reset
-      setEditingId(null);
-      return;
-    }
-
-    const clampedQty = Math.min(newQty, item.stock);
-    const diff = clampedQty - oldQty;
-
-    if (diff === 0) {
-      setEditingId(null);
-      return;
-    } // không thay đổi
-
-    setLoadingItemId(id);
-    try {
-      if (diff > 0) {
-        await addProductToCart(id, diff);
-      } else {
-        await decreaseProductFormCart(id, Math.abs(diff));
-      }
-      await fetchCart();
-    } catch {
-      toast.error("Cập nhật số lượng thất bại");
-      await fetchCart(); // rollback
-    } finally {
-      setLoadingItemId(null);
-      setEditingId(null);
-    }
-  };
-
-  // Xóa 1 sản phẩm
-  const handleDeleteItem = async (id) => {
-    setLoadingItemId(id);
-    try {
-      setLoadingAction(true);
-      const res = await removeProductFromCart(id);
-      if (res?.success) {
-        await fetchCart();
-        toast.success("Đã xóa thành công");
-        const newSelected = new Set(selectedItems);
-        newSelected.delete(id);
-        setSelectedItems(newSelected);
-        emitCartUpdate();
-      }
-    } catch (error) {
-      toast.error("Có lỗi xảy ra, xóa sản phẩm thất bại");
-      console.error("Lỗi xóa sản phẩm:", error);
-    } finally {
-      setLoadingItemId(null);
-      setLoadingAction(false);
-    }
-  };
-
-  // Xóa các sản phẩm đã chọn
-  const handleDeleteSelected = async () => {
-    console.log(selectedItems);
-
-    try {
-      setLoadingAction(true);
-      for (const id of selectedItems) {
-        await removeProductFromCart(id);
-      }
-      await fetchCart();
-      toast.success("Xóa thành công");
-      setSelectedItems(new Set());
-      emitCartUpdate();
-    } catch (error) {
-      toast.error("Có lỗi xảy ra, xóa sản phẩm thất bại");
-      console.error("Lỗi xóa nhiều sản phẩm:", error);
-    } finally {
-      setLoadingAction(false);
-    }
-  };
-
-  const calculateSubtotal = () => {
-    return cartItems.reduce((total, item) => {
-      if (selectedItems.has(item.id)) {
-        return total + item.price * item.quantity;
-      }
-      return total;
-    }, 0);
-  };
-
-  const calculateDiscount = () => {
-    return cartItems.reduce((total, item) => {
-      if (selectedItems.has(item.id)) {
-        return (
-          total + item.price * item.quantity * (item.percentDiscount / 100)
-        );
-      }
-      return total;
-    }, 0);
-  };
-
-  const subtotal = calculateSubtotal();
-  const discounttotal = calculateDiscount();
-  const total = subtotal - discounttotal;
-
-  if (isLoading) {
+  if (cart.isLoading || (items.length > 0 && catalog.isLoading)) {
     return <Loading />;
   }
 
-  if (cartItems.length === 0) {
+  if (cart.isError || (items.length > 0 && catalog.isError)) {
     return (
-      <div className={cx("empty-container")}>
-        <img
-          src={emptyCartImage}
-          alt="Empty Cart"
-          className={cx("empty-image")}
-        />
-        <p className={cx("empty-text")}>Chưa có sản phẩm nào</p>
-        <p className={cx("empty-subtext")}>Hãy khám phá để mua sắm thêm</p>
-        <Link to="/">
-          <button className={cx("empty-button")}>Khám phá ngay</button>
-        </Link>
-      </div>
+      <Result
+        className={cx("message")}
+        status="warning"
+        title="Không tải được giỏ hàng"
+        subTitle="Các sản phẩm trong giỏ của bạn vẫn được giữ."
+        extra={
+          <Button
+            type="primary"
+            onClick={() => {
+              cart.refresh();
+              if (catalog.isError) catalog.refetch();
+            }}
+          >
+            Thử lại
+          </Button>
+        }
+      />
     );
   }
 
-  const handlePay = () => {
-    // Lưu các sản phẩm đã chọn vào localStorage để trang Payment có thể truy xuất
-    const selectedProducts = cartItems.filter((item) =>
-      selectedItems.has(item.id),
+  if (items.length === 0) {
+    return (
+      <Empty
+        className={cx("message")}
+        image={emptyCartImage}
+        styles={{ image: { height: 180 } }}
+        description="Giỏ hàng chưa có sản phẩm nào"
+      >
+        <Link to="/products">
+          <Button type="primary" size="large">
+            Khám phá sản phẩm
+          </Button>
+        </Link>
+      </Empty>
     );
-    localStorage.setItem("selectedProducts", JSON.stringify(selectedProducts));
-  };
+  }
+
+  const renderQuantity = (item) => (
+    <InputNumber
+      mode="spinner"
+      className={cx("quantity")}
+      styles={{ input: { padding: 0, textAlign: "center" } }}
+      aria-label={`Số lượng ${item.name}`}
+      min={1}
+      max={Math.max(item.stock, 1)}
+      precision={0}
+      value={item.quantity}
+      disabled={!item.isAvailable || removingIds.includes(item.id)}
+      onChange={(value) => value && cart.setQuantity(item.id, value)}
+    />
+  );
+
+  const columns = [
+    {
+      title: "Sản phẩm",
+      key: "product",
+      render: (_, item) => (
+        <div className={cx("product")}>
+          {item.image && (
+            <img src={item.image} alt="" className={cx("product-img")} />
+          )}
+          <div className={cx("product-body")}>
+            {item.isAvailable ? (
+              <Link to={`/product/${item.id}`} className={cx("product-name")}>
+                {item.name}
+              </Link>
+            ) : (
+              <span className={cx("product-name")}>{item.name}</span>
+            )}
+            {/* Màn hình nhỏ: cột đơn giá và số lượng gộp vào dưới tên */}
+            {!isWide && (
+              <div className={cx("product-mobile")}>
+                <Price item={item} />
+                {renderQuantity(item)}
+              </div>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: "Đơn giá",
+      key: "price",
+      width: 140,
+      responsive: ["md"],
+      render: (_, item) => <Price item={item} />,
+    },
+    {
+      title: "Số lượng",
+      key: "quantity",
+      width: 148,
+      align: "center",
+      responsive: ["md"],
+      render: (_, item) => renderQuantity(item),
+    },
+    {
+      title: "Thành tiền",
+      key: "total",
+      width: 130,
+      align: "right",
+      responsive: ["lg"],
+      render: (_, item) => (
+        <strong>
+          {item.isAvailable ? formatPrice(item.salePrice * item.quantity) : "—"}
+        </strong>
+      ),
+    },
+    {
+      key: "action",
+      width: isWide ? 56 : 44,
+      align: "center",
+      render: (_, item) => (
+        <Popconfirm
+          title="Xóa sản phẩm này khỏi giỏ?"
+          okText="Xóa"
+          cancelText="Giữ lại"
+          onConfirm={() => handleRemove([item.id])}
+        >
+          <Button
+            type="text"
+            danger
+            aria-label={`Xóa ${item.name}`}
+            icon={<FontAwesomeIcon icon={faTrash} />}
+            loading={removingIds.includes(item.id)}
+          />
+        </Popconfirm>
+      ),
+    },
+  ];
 
   return (
     <div className={cx("wrapper")}>
-      <div className={cx("header")}>
-        <Link to={"/"}>TRANG CHỦ</Link>
+      <Breadcrumb
+        items={[{ title: <Link to="/">Trang chủ</Link> }, { title: "Giỏ hàng" }]}
+      />
 
-        <FontAwesomeIcon icon={faAngleRight} />
-        {"GIỎ HÀNG"}
-      </div>
       <div className={cx("container")}>
-        <div className={cx("cart-content")}>
-          <div className={cx("cart-content-header")}>
-            <div className={cx("freeship-note")}>
-              <span>
-                <FontAwesomeIcon icon={faTruckFast} />
-              </span>
-              <span>Miễn phí vận chuyển cho đơn hàng từ 0₫</span>
-            </div>
+        <div className={cx("items")}>
+          <div className={cx("toolbar")}>
+            <span className={cx("freeship")}>
+              <FontAwesomeIcon icon={faTruckFast} /> Miễn phí vận chuyển cho mọi
+              đơn hàng
+            </span>
+            {selected.length > 0 && (
+              <Popconfirm
+                title={`Xóa ${selected.length} sản phẩm đã chọn?`}
+                okText="Xóa"
+                cancelText="Giữ lại"
+                onConfirm={() => handleRemove(selected.map((i) => i.id))}
+              >
+                <Button danger size="small" disabled={removingIds.length > 0}>
+                  Xóa đã chọn ({selected.length})
+                </Button>
+              </Popconfirm>
+            )}
           </div>
-          <table className={cx("table")}>
-            <thead>
-              <tr className={cx("table-head")}>
-                <th className={cx("col-check")}>
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedItems.size === cartItems.length &&
-                      cartItems.length > 0
-                    }
-                    onChange={handleSelectAll}
-                  />
-                </th>
-                <th className={cx("col-product")}>Sản phẩm</th>
-                <th className={cx("col-price")}>Đơn giá</th>
-                <th className={cx("col-quantity")}>Số lượng</th>
-                <th className={cx("col-total")}>Thành tiền</th>
-                <th className={cx("col-action")}>
-                  {selectedItems.size > 0 && (
-                    <button
-                      className={cx("delete-button")}
-                      onClick={handleDeleteSelected}
-                      title="Xóa các SP đã chọn"
-                      disabled={!!loadingAction}
-                    >
-                      <FontAwesomeIcon icon={faTrash} />
-                    </button>
-                  )}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {cartItems.map((item) => {
-                const salePrice = item.price * (1 - item.percentDiscount / 100);
-                return (
-                  <tr
-                    key={item.id}
-                    className={cx("table-row", {
-                      selected: selectedItems.has(item.id),
-                    })}
-                  >
-                    <td className={cx("col-check")}>
-                      <input
-                        type="checkbox"
-                        checked={selectedItems.has(item.id)}
-                        onChange={() => handleSelectItem(item.id)}
-                      />
-                    </td>
-
-                    <td className={cx("col-product")}>
-                      <Link
-                        to={`/product/${item.id}`}
-                        className={cx("product-info")}
-                      >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className={cx("product-img")}
-                        />
-                        <span className={cx("product-name")}>{item.name}</span>
-                      </Link>
-                    </td>
-
-                    <td className={cx("col-price")}>
-                      {item.isInFlashSale && !isEventActive ? (
-                        <div className={cx("price-group")}>
-                          <div className={cx("old-price-group")}>
-                            <span className={cx("old-price")}>
-                              {item.price.toLocaleString("vi-VN")} ₫
-                            </span>
-                            {item.percentDiscount > 0 && (
-                              <span className={cx("discount-tag")}>
-                                -{item.percentDiscount}%
-                              </span>
-                            )}
-                          </div>
-                          <span className={cx("sale-price")}>
-                            {salePrice.toLocaleString("vi-VN")} ₫
-                          </span>
-                        </div>
-                      ) : (
-                        <div className={cx("price-group")}>
-                          {item.percentDiscount > 0 && (
-                            <div className={cx("old-price-group")}>
-                              <span className={cx("old-price")}>
-                                {item.price.toLocaleString("vi-VN")} ₫
-                              </span>
-                              <span className={cx("discount-tag")}>
-                                -{item.percentDiscount}%
-                              </span>
-                            </div>
-                          )}
-                          <span className={cx("sale-price")}>
-                            {salePrice.toLocaleString("vi-VN")} ₫
-                          </span>
-                        </div>
-                      )}
-                    </td>
-
-                    <td className={cx("col-qty")}>
-                      <div className={cx("qty-control")}>
-                        <button
-                          onClick={() => handleDecrease(item.id)}
-                          disabled={
-                            item.quantity <= 1 ||
-                            loadingItemId === item.id ||
-                            editingId === item.id
-                          }
-                        >
-                          −
-                        </button>
-
-                        {editingId === item.id ? (
-                          // Đang edit — input có thể gõ
-                          <input
-                            type="number"
-                            value={editQty[item.id] ?? item.quantity}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              // Allow empty string while user is typing
-                              if (value === "") {
-                                setEditQty((prev) => ({
-                                  ...prev,
-                                  [item.id]: value,
-                                }));
-                                return;
-                              }
-                              const numValue = parseInt(value, 10);
-                              // Ignore invalid input
-                              if (isNaN(numValue) || numValue < 1) {
-                                return;
-                              }
-                              // Auto-clamp to stock
-                              const clampedValue = Math.min(
-                                numValue,
-                                item.stock,
-                              );
-                              setEditQty((prev) => ({
-                                ...prev,
-                                [item.id]: clampedValue,
-                              }));
-                            }}
-                            min={1}
-                            max={item.stock}
-                            autoFocus
-                            disabled={loadingItemId}
-                          />
-                        ) : (
-                          <input
-                            type="number"
-                            value={item.quantity}
-                            disabled
-                            readOnly
-                          />
-                        )}
-
-                        <button
-                          onClick={() => handleIncrease(item.id)}
-                          disabled={
-                            item.quantity >= item.stock ||
-                            loadingItemId === item.id ||
-                            editingId === item.id
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
-
-                    <td className={cx("col-total")}>
-                      <span className={cx("line-total")}>
-                        {(salePrice * item.quantity).toLocaleString("vi-VN")} ₫
-                      </span>
-                    </td>
-
-                    <td className={cx("col-action")}>
-                      {editingId === item.id ? (
-                        <button
-                          className={cx("edit-button")}
-                          onClick={() => handleSubmitQuantity(item.id)}
-                          title="Xác nhận"
-                          disabled={
-                            loadingItemId === item.id || !!loadingAction
-                          }
-                        >
-                          <FontAwesomeIcon icon={faCheck} />
-                        </button>
-                      ) : (
-                        <button
-                          className={cx("edit-button")}
-                          onClick={() =>
-                            handleStartEdit(item.id, item.quantity)
-                          }
-                          disabled={
-                            !!loadingAction || loadingItemId === item.id
-                          }
-                          title="Sửa số lượng"
-                        >
-                          <FontAwesomeIcon icon={faEdit} />
-                        </button>
-                      )}
-                      <button
-                        className={cx("delete-button")}
-                        onClick={() => handleDeleteItem(item.id)}
-                        disabled={
-                          !!loadingAction ||
-                          loadingItemId === item.id ||
-                          editingId === item.id
-                        }
-                        title="Xóa"
-                      >
-                        <FontAwesomeIcon icon={faTrash} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={items}
+            pagination={false}
+            rowSelection={{
+              selectedRowKeys: selectedIds,
+              onChange: setSelectedIds,
+              getCheckboxProps: (item) => ({
+                disabled: !item.isAvailable,
+                "aria-label": `Chọn ${item.name}`,
+              }),
+            }}
+          />
         </div>
 
-        {/* Summary */}
-        <div className={cx("summary")}>
-          <h3 className={cx("summary-title")}>
-            Chi tiết thanh toán ({selectedItems.size})
-          </h3>
-          <div className={cx("summary-row-detail", { show: isShow })}>
+        <Card
+          className={cx("summary")}
+          title={`Chi tiết thanh toán (${selected.length})`}
+        >
+          <div className={cx("summary-detail")}>
             <div className={cx("summary-row")}>
               <span>Tổng tiền</span>
-              <span>{subtotal.toLocaleString("vi-VN")} ₫</span>
+              <span>{formatPrice(subtotal)}</span>
             </div>
-            <div className={cx("summary-row")} style={{ color: "#e53935" }}>
+            <div className={cx("summary-row", "discount")}>
               <span>Giảm giá</span>
-              <span>- {discounttotal.toLocaleString("vi-VN")} ₫</span>
+              <span>-{formatPrice(subtotal - total)}</span>
             </div>
             <div className={cx("summary-row")}>
               <span>Phí vận chuyển</span>
-              <span>0 ₫</span>
+              <span>Miễn phí</span>
             </div>
           </div>
           <div className={cx("summary-row", "total")}>
             <span>Thành tiền</span>
-            <div className={cx("total-actions")}>
-              <span>{total.toLocaleString("vi-VN")} ₫</span>
-              <button
-                className={cx("actions")}
-                onClick={() => setIsShow((p) => !p)}
-              >
-                <FontAwesomeIcon icon={isShow ? faAngleDown : faAngleUp} />
-              </button>
-            </div>
+            <span className={cx("total-amount")}>{formatPrice(total)}</span>
           </div>
-          <Link to="/payment" state={{ isBuyNow: false }}>
-            <button
-              className={cx("checkout-button")}
-              disabled={selectedItems.size === 0}
-              onClick={handlePay}
-            >
-              Thanh Toán ({selectedItems.size})
-            </button>
-          </Link>
-        </div>
+          <Button
+            type="primary"
+            size="large"
+            block
+            className={cx("checkout")}
+            disabled={selected.length === 0 || removingIds.length > 0}
+            loading={isCheckingOut}
+            onClick={handleCheckout}
+          >
+            Thanh toán ({selected.length})
+          </Button>
+        </Card>
       </div>
     </div>
   );

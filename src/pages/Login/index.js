@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import classNames from "classnames/bind";
-import Cookies from "js-cookie";
+import { startSession } from "../../utils/session";
 
 import styles from "./Login.module.scss";
 import { login } from "../../services/authService";
@@ -108,8 +108,11 @@ function Login() {
 
       const token = response?.data?.token;
       if (token) {
-        Cookies.set("token", token);
-        localStorage.setItem("username", form.username);
+        startSession({
+          token,
+          refreshToken: response.data.refreshToken,
+          username: form.username,
+        });
       }
 
       await ensureCartExists();

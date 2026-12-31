@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAngleRight, faLocationDot } from "@fortawesome/free-solid-svg-icons";
 import classNames from "classnames/bind";
+import { useQueryClient } from "@tanstack/react-query";
 
 import styles from "./Payment.module.scss";
 import { getAllShippingAddresses } from "../../services/userService";
@@ -12,6 +13,9 @@ import vnpay from "../../assets/images/paymentMethod/vnpay.jpg";
 import { ToastContext } from "../../contexts/ToastProvider";
 import { addShippingAddress } from "../../services/userService";
 import useDebounce from "../../hooks/useDebounce";
+import { useCatalog } from "../../hooks/useCatalog";
+import { getSalePrice } from "../../utils/pricing";
+import { CATALOG } from "../../utils/queryClient";
 
 const cx = classNames.bind(styles);
 
@@ -64,8 +68,21 @@ function Payment() {
   const navigate = useNavigate();
   const location = useLocation();
   const isBuyNow = location.state?.isBuyNow || false;
-  const selectedProducts =
-    JSON.parse(localStorage.getItem("selectedProducts")) || [];
+  const queryClient = useQueryClient();
+  const { products: catalog } = useCatalog();
+  // Giá có thể đã đổi từ lúc chọn (hết/bắt đầu flash sale) nên lấy lại giá mới
+  const selectedProducts = (
+    JSON.parse(localStorage.getItem("selectedProducts")) || []
+  ).map((item) => {
+    const latest = catalog.find((p) => p.id === item.id);
+    return latest
+      ? {
+          ...item,
+          price: latest.price,
+          percentDiscount: latest.percentDiscount,
+        }
+      : item;
+  });
 
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
@@ -168,15 +185,18 @@ function Payment() {
   };
 
   // Tính tiền
-  const calcPrice = (product) =>
-    product.price * (1 - (product.percentDiscount || 0) / 100);
-
   const subtotal = selectedProducts.reduce(
-    (sum, p) => sum + calcPrice(p) * p.quantity,
+    (sum, p) => sum + getSalePrice(p) * p.quantity,
     0,
   );
   const shippingFee = 0;
   const total = subtotal + shippingFee;
+
+  // Đặt hàng xong thì tồn kho trong cache không còn đúng
+  const refreshStock = () => {
+    queryClient.invalidateQueries({ queryKey: [CATALOG, "products"] });
+    queryClient.invalidateQueries({ queryKey: ["product"] });
+  };
 
   // Đặt hàng
   const handleCheckOut = async () => {
@@ -200,6 +220,7 @@ function Payment() {
       };
 
       const res = await checkOut(payload);
+      refreshStock();
       window.dispatchEvent(new Event("cart-updated"));
       if (paymentMethod === 2 && res?.paymentUrl) {
         sessionStorage.setItem("billId", res.billId);
@@ -240,6 +261,7 @@ function Payment() {
       };
 
       const res = await buyNow(payload);
+      refreshStock();
       if (paymentMethod === 2 && res?.paymentUrl) {
         sessionStorage.setItem("billId", res.billId);
         window.location.href = res.paymentUrl;
@@ -304,7 +326,7 @@ function Payment() {
                   )}
                   <div className={cx("price-row")}>
                     <span className={cx("new-price")}>
-                      {calcPrice(product).toLocaleString("vi-VN")}₫
+                      {getSalePrice(product).toLocaleString("vi-VN")}₫
                     </span>
                     {product.percentDiscount > 0 && (
                       <span className={cx("discount-tag")}>
@@ -317,7 +339,7 @@ function Payment() {
                 <div className={cx("col-qty")}>{product.quantity}</div>
 
                 <div className={cx("col-total")}>
-                  {(calcPrice(product) * product.quantity).toLocaleString(
+                  {(getSalePrice(product) * product.quantity).toLocaleString(
                     "vi-VN",
                   )}
                   ₫

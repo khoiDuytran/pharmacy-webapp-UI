@@ -6,6 +6,7 @@ const search = async (name) => {
     return res.data;
   } catch (error) {
     console.log(error);
+    throw error;
   }
 };
 
