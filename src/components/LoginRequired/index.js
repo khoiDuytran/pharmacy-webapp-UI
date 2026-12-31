@@ -1,13 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button, Result } from "antd";
 
-function LoginRequired() {
+import { authPath } from "../../utils/returnPath";
+
+function LoginRequired({ title = "Đăng nhập để xem tài khoản", className }) {
+  const location = useLocation();
   return (
     <Result
+      className={className}
       status="info"
-      title="Đăng nhập để xem tài khoản"
+      title={title}
       extra={
-        <Link to="/login">
+        <Link to={authPath(location)}>
           <Button type="primary">Đăng nhập</Button>
         </Link>
       }

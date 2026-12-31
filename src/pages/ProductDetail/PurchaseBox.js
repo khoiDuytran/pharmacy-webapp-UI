@@ -1,5 +1,5 @@
 import { useContext, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import classNames from "classnames/bind";
 import { Button, InputNumber } from "antd";
 
@@ -7,12 +7,14 @@ import styles from "./ProductDetail.module.scss";
 import { ToastContext } from "../../contexts/ToastProvider";
 import { addProductToCart } from "../../services/cartService";
 import { startCheckout } from "../../services/checkout";
+import { authPath } from "../../utils/returnPath";
 import { isLoggedIn } from "../../utils/session";
 
 const cx = classNames.bind(styles);
 
 /** Chọn số lượng rồi thêm vào giỏ hoặc mua ngay. */
 function PurchaseBox({ product }) {
+  const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useContext(ToastContext);
   const [wanted, setWanted] = useState(1); // null khi khách đang xoá để gõ lại
@@ -32,7 +34,7 @@ function PurchaseBox({ product }) {
   const handleAddToCart = async () => {
     if (!isLoggedIn()) {
       toast.info("Vui lòng đăng nhập để thêm vào giỏ hàng");
-      navigate("/login");
+      navigate(authPath(location));
       return;
     }
     setIsAdding(true);

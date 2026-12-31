@@ -4,6 +4,7 @@ import {
   getRefreshToken,
   setTokens,
 } from "./tokenStorage";
+import { authPath } from "./returnPath";
 import { clearSession, isLoggedIn } from "./session";
 
 const BASE_URL = "https://pharmacy-webapp-backend-nh7b.onrender.com/api";
@@ -38,7 +39,7 @@ let refreshPromise = null;
 const forceLogout = () => {
   clearSession();
   if (window.location.pathname !== "/login") {
-    window.location.href = "/login";
+    window.location.href = authPath(window.location);
   }
 };
 

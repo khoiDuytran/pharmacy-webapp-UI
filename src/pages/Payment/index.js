@@ -10,7 +10,6 @@ import {
   Input,
   Modal,
   Radio,
-  Result,
   Skeleton,
   Tag,
 } from "antd";
@@ -19,6 +18,7 @@ import styles from "./Payment.module.scss";
 import cash from "../../assets/images/paymentMethod/cash.png";
 import vnpay from "../../assets/images/paymentMethod/vnpay.jpg";
 import AddressFormModal from "../../components/AddressFormModal";
+import LoginRequired from "../../components/LoginRequired";
 import Price from "../../components/Price";
 import { ToastContext } from "../../contexts/ToastProvider";
 import useAddresses from "../../hooks/useAddresses";
@@ -131,16 +131,7 @@ function Payment() {
 
   if (!isLoggedIn()) {
     return (
-      <Result
-        className={cx("message")}
-        status="info"
-        title="Đăng nhập để đặt hàng"
-        extra={
-          <Link to="/login">
-            <Button type="primary">Đăng nhập</Button>
-          </Link>
-        }
-      />
+      <LoginRequired className={cx("message")} title="Đăng nhập để đặt hàng" />
     );
   }
 

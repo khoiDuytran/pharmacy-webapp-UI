@@ -1,5 +1,5 @@
 import classNames from "classnames/bind";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBars,
@@ -12,6 +12,7 @@ import {
   faUserCircle,
 } from "@fortawesome/free-solid-svg-icons";
 import HeadlessTippy from "@tippyjs/react/headless";
+import { authPath } from "../../../utils/returnPath";
 import { getUsername, isLoggedIn } from "../../../utils/session";
 
 import styles from "./Header.module.scss";
@@ -45,6 +46,7 @@ const UserMenu = [
 ];
 
 function Header({ onMenuToggle }) {
+  const location = useLocation();
   const currentUser = isLoggedIn();
   const username = getUsername();
   const [cartCount, setCartCount] = useState(0);
@@ -95,7 +97,7 @@ function Header({ onMenuToggle }) {
                 <Button
                   primary
                   leftIcon={<FontAwesomeIcon icon={faUserCircle} />}
-                  to={config.routes.login}
+                  to={authPath(location)}
                 >
                   <span>Đăng nhập</span>
                 </Button>

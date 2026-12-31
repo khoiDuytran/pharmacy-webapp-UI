@@ -2,14 +2,14 @@ import { lazy } from "react";
 
 import config from "../configs";
 import Home from "../pages/Home";
-import Login from "../pages/Login";
 import ProductsList from "../pages/ProductsList";
 import Profile from "../pages/Profile";
-import Register from "../pages/Register";
 import Location from "../pages/Location";
 import SuperHotDeal from "../pages/SuperHotDeal";
 
 // Trang dùng antd được tải riêng để không làm nặng lần mở web đầu tiên
+const Login = lazy(() => import("../pages/Login"));
+const Register = lazy(() => import("../pages/Register"));
 const Cart = lazy(() => import("../pages/Cart"));
 const ProductDetail = lazy(() => import("../pages/ProductDetail"));
 const Payment = lazy(() => import("../pages/Payment"));

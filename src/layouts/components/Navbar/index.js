@@ -7,6 +7,7 @@ import {
   faTimes,
   faChevronRight,
 } from "@fortawesome/free-solid-svg-icons";
+import { authPath } from "../../../utils/returnPath";
 import { getUsername, isLoggedIn } from "../../../utils/session";
 import signOut from "../../../services/signOut";
 
@@ -84,7 +85,7 @@ function Navbar({ mobileMenuOpen, onMenuClose }) {
             </div>
           ) : (
             <Link
-              to={config.routes.login}
+              to={authPath(location)}
               className={cx("login-link")}
               onClick={onMenuClose}
             >
