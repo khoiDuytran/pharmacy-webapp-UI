@@ -12,7 +12,7 @@ const SORTERS = {
   bestseller: (a, b) => (b.purchaseCount || 0) - (a.purchaseCount || 0),
 };
 
-/** Lọc và sắp xếp danh sách sản phẩm đã qua priceProduct. */
+/** Lọc và sắp xếp danh sách sản phẩm đã qua toProduct. */
 const filterProducts = (
   products,
   { categorySlug, brands = [], price, sortType } = {},

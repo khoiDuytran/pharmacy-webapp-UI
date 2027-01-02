@@ -7,8 +7,14 @@ import { ConfigProvider } from "antd";
 import viVN from "antd/locale/vi_VN";
 import ScrollToTop from "./components/ScrollToTop";
 import antdTheme from "./configs/antdTheme";
+import useFlashSaleRefresh from "./hooks/useFlashSaleRefresh";
 import { ToastProvider } from "./contexts/ToastProvider";
 import { persistOptions, queryClient } from "./utils/queryClient";
+
+function FlashSaleRefresh() {
+  useFlashSaleRefresh();
+  return null;
+}
 
 function App() {
   const renderRoutes = (routes) => {
@@ -57,6 +63,7 @@ function App() {
       client={queryClient}
       persistOptions={persistOptions}
     >
+      <FlashSaleRefresh />
       <ConfigProvider locale={viVN} theme={antdTheme}>
         <ToastProvider>
           <Router>

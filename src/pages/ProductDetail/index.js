@@ -42,7 +42,7 @@ function FlashSaleBar({ flashSale }) {
 
 function ProductDetail() {
   const { id } = useParams();
-  const { product, flashSale, isLoading, isError, refetch } = useProduct(id);
+  const { product, isLoading, isError, refetch } = useProduct(id);
   const { products } = useCatalog();
   const categorySlug = product?.categories?.slug;
 
@@ -126,7 +126,9 @@ function ProductDetail() {
                 <Tag color="error">Hết hàng</Tag>
               )}
             </div>
-            {product.isInFlashSale && <FlashSaleBar flashSale={flashSale} />}
+            {product.isInFlashSale && (
+              <FlashSaleBar flashSale={product.flashSale} />
+            )}
             <div className={cx("price")}>
               <Price item={product} />
             </div>

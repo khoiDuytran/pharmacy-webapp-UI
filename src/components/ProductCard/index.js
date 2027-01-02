@@ -2,20 +2,21 @@ import classNames from "classnames/bind";
 import styles from "./ProductCard.module.scss";
 import React from "react";
 import { Link } from "react-router-dom";
-import { getSalePrice } from "../../utils/pricing";
 
 const cx = classNames.bind(styles);
 
-// data: sản phẩm đã qua priceProduct. fluid: rộng theo ô lưới chứa nó.
+// data: sản phẩm đã qua toProduct. fluid: rộng theo ô lưới chứa nó.
 function ProductCard({ data, fluid = false }) {
   const { isFlashSaleUpcoming } = data;
   const hasDiscount = data.percentDiscount > 0;
 
   return (
     <div className={cx("wrapper", { fluid })}>
-      {hasDiscount && (
+      {(isFlashSaleUpcoming || hasDiscount) && (
         <div className={cx("discount-tag")}>
-          Giảm {isFlashSaleUpcoming ? "?" : data.percentDiscount}%
+          {isFlashSaleUpcoming
+            ? "Sắp flash sale"
+            : `Giảm ${data.percentDiscount}%`}
         </div>
       )}
 
@@ -43,12 +44,12 @@ function ProductCard({ data, fluid = false }) {
         <div className={cx("price-group")}>
           <div
             className={cx("old-price")}
-            style={{ visibility: (hasDiscount || isFlashSaleUpcoming) ? "visible" : "hidden" }}
+            style={{ visibility: hasDiscount ? "visible" : "hidden" }}
           >
             {data.price.toLocaleString("vi-VN")} ₫
           </div>
           <div className={cx("price")}>
-            {isFlashSaleUpcoming ? "?" : getSalePrice(data).toLocaleString("vi-VN")} ₫
+            {data.salePrice.toLocaleString("vi-VN")} ₫
           </div>
         </div>
       </div>

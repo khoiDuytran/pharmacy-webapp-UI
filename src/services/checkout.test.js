@@ -3,6 +3,7 @@ import {
   getCheckout,
   PAYMENT_METHOD,
   placeOrder,
+  PriceChangedError,
   startCheckout,
 } from "./checkout";
 import { buyNow } from "./paymentService";
@@ -92,4 +93,17 @@ test("không có gì để đặt", async () => {
   await expect(placeOrder(cod)).rejects.toThrow("Chưa chọn sản phẩm");
   localStorage.setItem("checkout", "{hỏng");
   expect(getCheckout()).toBeNull();
+});
+
+test("gửi tổng tiền khách đã thấy; giá đổi thì báo giá mới và giữ lựa chọn", async () => {
+  startCheckout("cart", items);
+  buyNow.mockRejectedValueOnce({
+    response: { status: 409, data: { success: false, data: { totalAmount: 120000 } } },
+  });
+  const error = await placeOrder({ ...cod, expectedTotal: 90000 }).catch((e) => e);
+  expect(error).toBeInstanceOf(PriceChangedError);
+  expect(error.newTotal).toBe(120000);
+  expect(buyNow.mock.calls[0][0].expectedTotal).toBe(90000);
+  expect(getCheckout().items).toEqual(items);
+  expect(removeProductFromCart).not.toHaveBeenCalled();
 });

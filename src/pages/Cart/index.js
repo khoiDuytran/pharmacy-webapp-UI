@@ -21,7 +21,7 @@ import Loading from "../../components/Loading";
 import { useCatalog } from "../../hooks/useCatalog";
 import Price from "../../components/Price";
 import { startCheckout } from "../../services/checkout";
-import { formatPrice, getSalePrice } from "../../utils/pricing";
+import { formatPrice } from "../../utils/pricing";
 import useCart from "./useCart";
 
 const cx = classNames.bind(styles);
@@ -47,7 +47,7 @@ function Cart() {
           image: product?.urlImages?.[0] || "",
           price: product?.price || 0,
           percentDiscount: product?.percentDiscount || 0,
-          salePrice: getSalePrice(product || {}),
+          salePrice: product?.salePrice || 0,
           stock: product?.stock || 0,
         };
       }),
@@ -77,13 +77,14 @@ function Cart() {
 
     startCheckout(
       "cart",
-      selected.map(({ id, name, image, price, percentDiscount, quantity }) => ({
-        id,
-        name,
-        image,
-        price,
-        percentDiscount,
-        quantity,
+      selected.map((item) => ({
+        id: item.id,
+        name: item.name,
+        image: item.image,
+        price: item.price,
+        percentDiscount: item.percentDiscount,
+        salePrice: item.salePrice,
+        quantity: item.quantity,
       })),
     );
     navigate("/payment");

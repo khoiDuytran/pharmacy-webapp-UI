@@ -21,7 +21,7 @@ export const getCheckout = () => {
 
 /**
  * source: "cart" (đặt xong sẽ xoá khỏi giỏ) hoặc "buyNow" (không đụng tới giỏ).
- * items: [{ id, name, image, price, percentDiscount, quantity }]
+ * items: [{ id, name, image, price, percentDiscount, salePrice, quantity }]
  */
 export const startCheckout = (source, items) => save({ source, items });
 
@@ -39,22 +39,49 @@ const finish = async ({ source, items }) => {
   window.dispatchEvent(new Event("cart-updated"));
 };
 
+/** Giá đã đổi so với tổng tiền khách thấy; server chưa tạo đơn. */
+export class PriceChangedError extends Error {
+  constructor(newTotal) {
+    super("Giá sản phẩm vừa thay đổi");
+    this.newTotal = newTotal;
+  }
+}
+
+const send = async (data) => {
+  try {
+    return await buyNow(data);
+  } catch (error) {
+    const newTotal = error.response?.data?.data?.totalAmount;
+    if (error.response?.status === 409 && newTotal != null) {
+      throw new PriceChangedError(newTotal);
+    }
+    throw error;
+  }
+};
+
 /**
- * Gửi đơn. Trả về { paymentUrl } nếu cần chuyển sang VNPay, { order } nếu xong.
+ * Gửi đơn. expectedTotal: tổng tiền khách đã thấy và đồng ý; ném
+ * PriceChangedError nếu không còn đúng. Trả về { paymentUrl } nếu cần chuyển sang VNPay, { order } nếu xong.
  * Luôn dùng buy-now vì API check-out không nhận danh sách sản phẩm: nó đặt cả
  * giỏ, kể cả những món khách không chọn.
  */
-export const placeOrder = async ({ shippingAddressId, paymentMethod, note }) => {
+export const placeOrder = async ({
+  shippingAddressId,
+  paymentMethod,
+  note,
+  expectedTotal,
+}) => {
   const checkout = getCheckout();
   if (!checkout?.items?.length) throw new Error("Chưa chọn sản phẩm");
 
-  const order = await buyNow({
+  const order = await send({
     products: Object.fromEntries(
       checkout.items.map(({ id, quantity }) => [id, quantity]),
     ),
     shippingAddressId,
     paymentMethod,
     note,
+    expectedTotal,
   });
   if (!order) throw new Error("Máy chủ không trả về đơn hàng");
 
