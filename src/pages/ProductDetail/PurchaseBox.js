@@ -55,9 +55,17 @@ function PurchaseBox({ product }) {
   };
 
   const handleBuyNow = () => {
-    const { id, name, price, percentDiscount, urlImages } = product;
+    const { id, name, price, percentDiscount, salePrice, urlImages } = product;
     startCheckout("buyNow", [
-      { id, name, price, percentDiscount, image: urlImages?.[0] || "", quantity },
+      {
+        id,
+        name,
+        image: urlImages?.[0] || "",
+        price,
+        percentDiscount,
+        salePrice,
+        quantity,
+      },
     ]);
     navigate("/payment");
   };

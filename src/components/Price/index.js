@@ -2,7 +2,7 @@ import classNames from "classnames/bind";
 import { Tag } from "antd";
 
 import styles from "./Price.module.scss";
-import { formatPrice, getSalePrice } from "../../utils/pricing";
+import { formatPrice } from "../../utils/pricing";
 
 const cx = classNames.bind(styles);
 
@@ -16,7 +16,7 @@ function Price({ item }) {
           <Tag color="error">-{item.percentDiscount}%</Tag>
         </div>
       )}
-      <span className={cx("sale-price")}>{formatPrice(getSalePrice(item))}</span>
+      <span className={cx("sale-price")}>{formatPrice(item.salePrice)}</span>
     </div>
   );
 }

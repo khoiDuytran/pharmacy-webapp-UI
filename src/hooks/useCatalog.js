@@ -1,17 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getProduct, getProductById } from "../services/productService";
-import { getAllEvent } from "../services/eventService";
+import { getFlashSale } from "../services/eventService";
 import { getAllCategories } from "../services/categoryService";
 import { getAllSections } from "../services/sectionService";
 import { getAllTags } from "../services/tagService";
 import search from "../services/searchService";
-import { pickFlashSale, priceProduct } from "../utils/pricing";
+import { toProduct } from "../utils/pricing";
 import { CATALOG } from "../utils/queryClient";
 
 const EMPTY = [];
-const MAX_TIMEOUT = 2 ** 31 - 1;
 
 const listOf = (value) => (Array.isArray(value) ? value : EMPTY);
 
@@ -27,53 +26,39 @@ const productsQuery = {
 };
 
 /**
- * Flash sale đang áp dụng, tự cập nhật khi tới giờ bắt đầu/kết thúc.
- * API event lỗi thì coi như không có flash sale, không chặn việc xem hàng.
+ * Flash sale để hiển thị, null nếu không có.
+ * Tải lỗi cũng coi như không có, không chặn việc xem hàng.
  */
 export const useFlashSale = () => {
-  const { data: events, isPending } = useQuery({
-    queryKey: [CATALOG, "events"],
-    queryFn: async () => listOf(await getAllEvent()),
+  const { data, isPending, dataUpdatedAt } = useQuery({
+    queryKey: [CATALOG, "flash-sale"],
+    queryFn: async () => (await getFlashSale()) ?? null,
   });
-  const [now, setNow] = useState(Date.now);
-  const flashSale = useMemo(() => pickFlashSale(events, now), [events, now]);
-  const changesAt = flashSale?.changesAt;
-
-  useEffect(() => {
-    if (!changesAt) return undefined;
-    const delay = Math.min(Math.max(changesAt - Date.now(), 0), MAX_TIMEOUT);
-    const timer = setTimeout(() => setNow(Date.now()), delay);
-    return () => clearTimeout(timer);
-  }, [changesAt, now]);
-
-  return { flashSale, isLoading: isPending };
+  return {
+    flashSale: data ?? null,
+    isLoading: isPending,
+    updatedAt: dataUpdatedAt,
+  };
 };
 
-/** Toàn bộ sản phẩm đã áp giá, theo thứ tự API trả về. */
+/** Toàn bộ sản phẩm, theo thứ tự API trả về. */
 export const useCatalog = () => {
-  const { flashSale, isLoading: isLoadingEvents } = useFlashSale();
   const { data, isPending, isError, refetch } = useQuery(productsQuery);
-
-  const products = useMemo(
-    () => listOf(data).map((p) => priceProduct(p, flashSale)),
-    [data, flashSale],
-  );
+  const products = useMemo(() => listOf(data).map(toProduct), [data]);
 
   return {
     products,
-    flashSale,
-    isLoading: isPending || isLoadingEvents,
+    isLoading: isPending,
     isError: isError && !data,
     refetch,
   };
 };
 
 /**
- * Một sản phẩm đã áp giá. Dùng tạm bản trong danh sách đã cache khi đang tải
+ * Một sản phẩm. Dùng tạm bản trong danh sách đã cache khi đang tải
  * hoặc tải lỗi. product là null mà không isError nghĩa là không còn bán.
  */
 export const useProduct = (id) => {
-  const { flashSale, isLoading: isLoadingEvents } = useFlashSale();
   const { data: list } = useQuery({ ...productsQuery, enabled: false });
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["product", id],
@@ -92,32 +77,27 @@ export const useProduct = (id) => {
       data === undefined
         ? listOf(list).find((p) => (p._id || p.id) === id)
         : data;
-    return raw ? priceProduct(raw, flashSale) : null;
-  }, [data, list, id, flashSale]);
+    return raw ? toProduct(raw) : null;
+  }, [data, list, id]);
 
   return {
     product,
-    flashSale,
-    isLoading: (isPending && !product) || isLoadingEvents,
+    isLoading: isPending && !product,
     isError: isError && !product,
     refetch,
   };
 };
 
-/** Kết quả tìm kiếm đã áp giá. */
+/** Kết quả tìm kiếm. */
 export const useProductSearch = (name) => {
   const keyword = (name || "").trim();
-  const { flashSale } = useFlashSale();
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["search", keyword],
     queryFn: async () => listOf(await search(keyword)),
     enabled: keyword !== "",
   });
 
-  const products = useMemo(
-    () => listOf(data).map((p) => priceProduct(p, flashSale)),
-    [data, flashSale],
-  );
+  const products = useMemo(() => listOf(data).map(toProduct), [data]);
 
   return {
     products,

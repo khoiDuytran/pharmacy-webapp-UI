@@ -24,7 +24,7 @@ export const persistOptions = {
     key: "pharmacy_catalog_cache",
   }),
   maxAge: DAY,
-  buster: "1", // tăng số này khi đổi cấu trúc dữ liệu được cache
+  buster: "2", // tăng số này khi đổi cấu trúc dữ liệu được cache
   dehydrateOptions: {
     shouldDehydrateQuery: (query) =>
       query.queryKey[0] === CATALOG && query.state.status === "success",

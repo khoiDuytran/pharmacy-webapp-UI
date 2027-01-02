@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import PropTypes from "prop-types";
 import classNames from "classnames/bind";
 
-import { getSalePrice } from "../../utils/pricing";
 import styles from "./ProductItem.module.scss";
 
 const cx = classNames.bind(styles);
@@ -35,7 +34,7 @@ function ProductItem({ data }) {
             )}
           </div>
           <div className={cx("price")}>
-            {getSalePrice(data).toLocaleString("vi-VN")} ₫
+            {data.salePrice.toLocaleString("vi-VN")} ₫
           </div>
         </div>
       </div>

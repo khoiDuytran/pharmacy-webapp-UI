@@ -12,7 +12,7 @@ import Loading from "../../components/Loading";
 import ProductCard from "../../components/ProductCard";
 import ProductGrid from "../../components/ProductGrid";
 import Scroller from "../../components/Scroller";
-import { useCatalog, useSections } from "../../hooks/useCatalog";
+import { useCatalog, useFlashSale, useSections } from "../../hooks/useCatalog";
 import BannerGrid from "../../layouts/components/BannerGrid";
 import BlogContent from "../../layouts/components/BlogContent";
 import Event from "../../layouts/components/Event";
@@ -67,7 +67,9 @@ function Section({ title, children }) {
 
 function Home() {
   const { md: isWide = true } = Grid.useBreakpoint();
-  const { products, flashSale, isLoading, isError, refetch } = useCatalog();
+  const { products, isLoading: isLoadingProducts, isError, refetch } = useCatalog();
+  const { flashSale, isLoading: isLoadingFlashSale } = useFlashSale();
+  const isLoading = isLoadingProducts || isLoadingFlashSale;
   const sections = useSections();
   const lists = useMemo(
     () => splitProducts(products, flashSale),

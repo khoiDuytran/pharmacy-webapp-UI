@@ -27,8 +27,9 @@ import {
   getCheckout,
   PAYMENT_METHOD,
   placeOrder,
+  PriceChangedError,
 } from "../../services/checkout";
-import { formatPrice, getSalePrice } from "../../utils/pricing";
+import { formatPrice } from "../../utils/pricing";
 import { CATALOG } from "../../utils/queryClient";
 import { isLoggedIn } from "../../utils/session";
 
@@ -62,7 +63,7 @@ function Payment() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useContext(ToastContext);
-  const { products: catalog } = useCatalog();
+  const { products: catalog, refetch: refetchCatalog } = useCatalog();
   const book = useAddresses();
 
   const [checkout] = useState(getCheckout);
@@ -71,15 +72,16 @@ function Payment() {
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHOD.COD);
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [priceChange, setPriceChange] = useState(null); // { from, to }
 
   // Giá có thể đã đổi từ lúc chọn (hết/bắt đầu flash sale) nên lấy lại giá mới
   const items = (checkout?.items || []).map((item) => {
     const latest = catalog.find((p) => p.id === item.id);
-    return latest
-      ? { ...item, price: latest.price, percentDiscount: latest.percentDiscount }
-      : item;
+    if (!latest) return item;
+    const { price, percentDiscount, salePrice } = latest;
+    return { ...item, price, percentDiscount, salePrice };
   });
-  const total = items.reduce((sum, i) => sum + getSalePrice(i) * i.quantity, 0);
+  const total = items.reduce((sum, i) => sum + i.salePrice * i.quantity, 0);
 
   const address =
     book.addresses.find((a) => a.id === chosenId) ||
@@ -90,13 +92,16 @@ function Payment() {
     if (id) setChosenId(id);
   };
 
-  const handleOrder = async () => {
+  /** agreedTotal: tổng tiền khách vừa nhìn thấy khi bấm nút. */
+  const handleOrder = async (agreedTotal) => {
+    setPriceChange(null);
     setIsSubmitting(true);
     try {
       const { paymentUrl, order } = await placeOrder({
         shippingAddressId: address.id,
         paymentMethod,
         note: note.trim(),
+        expectedTotal: agreedTotal,
       });
       if (paymentUrl) {
         window.location.href = paymentUrl;
@@ -107,6 +112,13 @@ function Payment() {
       queryClient.invalidateQueries({ queryKey: ["product"] });
       navigate("/payment/result", { state: { order }, replace: true });
     } catch (error) {
+      if (error instanceof PriceChangedError) {
+        // Lấy giá mới trước để từng món cũng hiện đúng sau hộp thoại
+        await refetchCatalog();
+        setPriceChange({ from: agreedTotal, to: error.newTotal });
+        setIsSubmitting(false);
+        return;
+      }
       console.error("Đặt hàng thất bại", error);
       toast.error(
         error.response?.data?.message ||
@@ -187,7 +199,7 @@ function Payment() {
                 </div>
                 <div className={cx("product-total")}>
                   <span>x{item.quantity}</span>
-                  <strong>{formatPrice(getSalePrice(item) * item.quantity)}</strong>
+                  <strong>{formatPrice(item.salePrice * item.quantity)}</strong>
                 </div>
               </div>
             ))}
@@ -238,7 +250,7 @@ function Payment() {
               block
               disabled={!address}
               loading={isSubmitting}
-              onClick={handleOrder}
+              onClick={() => handleOrder(total)}
             >
               Đặt hàng
             </Button>
@@ -270,6 +282,23 @@ function Payment() {
             </Radio>
           ))}
         </Radio.Group>
+      </Modal>
+
+      <Modal
+        open={!!priceChange}
+        title="Giá vừa thay đổi"
+        okText={priceChange && `Đặt hàng với ${formatPrice(priceChange.to)}`}
+        cancelText="Xem lại đơn"
+        onOk={() => handleOrder(priceChange.to)}
+        onCancel={() => setPriceChange(null)}
+      >
+        {priceChange && (
+          <p>
+            Tổng tiền đổi từ <del>{formatPrice(priceChange.from)}</del> thành{" "}
+            <strong>{formatPrice(priceChange.to)}</strong>. Đơn hàng chưa được
+            đặt.
+          </p>
+        )}
       </Modal>
 
       <AddressFormModal

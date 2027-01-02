@@ -110,9 +110,9 @@ Không dùng Redux/React Query. Chỉ `useState/useEffect/useCallback/useMemo/us
 - **Debounce**: `useDebounce(value, delay)`; Search 700 ms, validate form địa chỉ 100 ms.
 - **Search** (`layouts/components/Search`): input → debounce → `searchService` → popup `HeadlessTippy` (`interactive`, `onClickOutside`); nút "Xem kết quả" `navigate('/products?search=..', { state: { searchResult, searchValue } })`. `ProductsList` đọc kết quả từ `location.state`, nên **vào thẳng URL `?search=` mà không qua popup sẽ thiếu dữ liệu** (`[...passedSearchResult]` lỗi).
 - **Lọc/sắp xếp/phân trang phía client** (`ProductsList`): lấy toàn bộ sản phẩm một lần, lọc theo `category` slug, brand (`selectedBrands`), khoảng giá (`lt100`, `100-300`, ...), sắp xếp (`bestseller`, giá tăng/giảm, mới), cắt trang `itemsPerPage = 9`.
-- **Flash sale** (dùng ở Home, ProductsList, Cart, SuperHotDeal): `Promise.all([getProduct(), getAllEvent()])` → lấy event `active` đầu tiên → so `startDate/endDate` với `now` → `isFlashSaleUpcoming` / `isFlashSaleActive` → giảm giá hiệu lực = `max(percentDiscount, event.discountPercent)` nếu sản phẩm nằm trong `event.productIds`. Logic này đang **copy ở nhiều trang** (nên tách hook/util).
+- **Giá, flash sale, tồn kho**: server quyết định tất cả (`salePrice`, `appliedDiscount`, `stock`, `flashSale`). Shop chỉ hiển thị qua `toProduct` (`utils/pricing.js`), không tự tính. `useFlashSaleRefresh` (gắn ở `App`) tải lại giá khi flash sale bắt đầu/kết thúc. Khi đặt hàng, shop gửi `expectedTotal`; server trả 409 kèm tổng mới nếu giá đã đổi.
 - **CountDown**: `setInterval` 1 s tính `h:m:s` còn lại tới `endDate`, dọn timer ở cleanup.
-- **Giá**: `price * (1 - percentDiscount/100)`; định dạng `toLocaleString("vi-VN")` + `₫`.
+- **Định dạng tiền**: `formatPrice` → `65.000 ₫`.
 - **Cart**: chọn nhiều item bằng `Set`, trạng thái loading theo từng dòng (`loadingItemId`, `loadingAction`), sửa số lượng trực tiếp (`editingId`, `editQty`); khi "Mua hàng" lưu `selectedProducts` rồi sang `/payment`.
 - **Payment**: nạp địa chỉ (`getAllShippingAddresses`, mặc định `isDefault`), thêm địa chỉ ngay trong trang, `paymentMethod` 1 = COD / 2 = VNPay, `note`. Validate tên (chỉ chữ) & SĐT (chỉ số) bằng regex + debounce; `isSubmitting` khoá nút. Mua ngay → `buyNow`, còn lại → `checkOut`. COD → `navigate('/payment/result', { state })`; VNPay → lưu `billId` rồi redirect sang URL thanh toán backend trả về.
 - **PaymentResult**: VNPay redirect về kèm `vnp_ResponseCode` (`"00"` = thành công), `vnp_Amount` (÷100), `vnp_BankCode`, `vnp_TransactionNo`. Khi thành công: `updatePaymentStatus(billId)` → `removeProductFromCart` từng sản phẩm đã chọn → dọn storage → phát `cart-updated`.
@@ -141,7 +141,6 @@ npm test
 
 ## 9. Điểm cần lưu ý / nợ kỹ thuật
 
-- Logic flash sale + tính giá lặp ở 4 trang → nên tách `useFlashSale()` / `utils/price.js`.
 - Logout lặp ở 3 nơi → nên tách `useAuth`/AuthContext.
 - Chưa có route guard; token nằm trong cookie không `secure`/`sameSite`.
 - `ProductsList` phụ thuộc `location.state` cho kết quả tìm kiếm (mất khi reload).
