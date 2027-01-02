@@ -28,7 +28,7 @@ const Probe = () => {
 };
 const open = async () => {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Probe />
     </QueryClientProvider>,
   );
@@ -79,4 +79,22 @@ test("đồng hồ máy khách chạy nhanh thì hỏi lại thưa, không gọi
   const calls = getFlashSale.mock.calls.length;
   expect(calls).toBeGreaterThanOrEqual(2);
   expect(calls).toBeLessThanOrEqual(4);
+});
+
+test("tới giờ mà mạng lỗi thì thử lại cho tới khi có giá mới", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  getFlashSale
+    .mockResolvedValueOnce({ phase: "upcoming", changesAt: inMs(MINUTE) })
+    .mockRejectedValueOnce(new Error("mất mạng"))
+    .mockResolvedValue({ phase: "running", changesAt: null });
+  getProduct
+    .mockResolvedValueOnce({ success: true, data: [product(100)] })
+    .mockRejectedValueOnce(new Error("mất mạng"))
+    .mockResolvedValue({ success: true, data: [product(65)] });
+
+  await open();
+  await pass(MINUTE + 2000);
+  expect(shown).toBe(100);
+  await pass(MINUTE);
+  expect(shown).toBe(65);
 });

@@ -47,3 +47,13 @@ test("flash sale đang hoặc sắp chạy có mục riêng, đã hết thì kh�
   expect(at("ended").event).toEqual([]);
   expect(splitProducts(products, null).event).toEqual([]);
 });
+
+test("hai flash sale cùng lúc: sản phẩm của đợt không hiện ở event vẫn có chỗ", () => {
+  const products = [
+    make("a", { isInFlashSale: true }),
+    make("b", { isInFlashSale: true }),
+  ];
+  const result = splitProducts(products, { phase: "running", productIds: ["a"] });
+  expect(ids(result.event)).toEqual(["a"]);
+  expect(ids(result.bestSellers)).toEqual(["b"]);
+});

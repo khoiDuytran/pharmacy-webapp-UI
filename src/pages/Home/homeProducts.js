@@ -6,13 +6,14 @@ const bySold = (a, b) => (b.purchaseCount || 0) - (a.purchaseCount || 0);
 const byDiscount = (a, b) => b.percentDiscount - a.percentDiscount;
 
 /**
- * Chỉ gồm hàng còn bán được. Sản phẩm đang hoặc sắp flash sale chỉ nằm ở mục
- * event. Mọi sản phẩm còn lại có mặt ở ít nhất một mục.
+ * Chỉ gồm hàng còn bán được, mỗi sản phẩm có mặt ở ít nhất một mục. Mục event
+ * chỉ hiện một flash sale; sản phẩm của đợt khác nằm ở các mục thường.
  */
 export const splitProducts = (products, flashSale) => {
   const available = products.filter((p) => p.stock > 0);
-  const regular = available.filter((p) => !p.isInFlashSale);
   const isLive = flashSale && flashSale.phase !== "ended";
+  const inEvent = new Set(isLive ? flashSale.productIds : []);
+  const regular = available.filter((p) => !inEvent.has(p.id));
 
   const discount = regular
     .filter((p) => p.percentDiscount > 0)
@@ -23,11 +24,7 @@ export const splitProducts = (products, flashSale) => {
   const shown = new Set([...discount, ...bestSellers]);
 
   return {
-    event: isLive
-      ? flashSale.productIds
-          .map((id) => available.find((p) => p.id === id))
-          .filter(Boolean)
-      : [],
+    event: available.filter((p) => inEvent.has(p.id)),
     discount,
     bestSellers,
     newest,

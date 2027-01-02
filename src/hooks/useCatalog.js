@@ -20,6 +20,21 @@ const unwrap = (load) => async () => {
   return listOf(res.data);
 };
 
+/** Giá và tồn kho vừa đổi: tải lại ở mọi nơi đang hiện sản phẩm. */
+export const refreshProducts = (queryClient) =>
+  Promise.all(
+    [[CATALOG, "products"], ["product"], ["search"]].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey }),
+    ),
+  );
+
+/** Flash sale vừa bắt đầu hoặc kết thúc. */
+export const refreshFlashSale = (queryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: [CATALOG, "flash-sale"] }),
+    refreshProducts(queryClient),
+  ]);
+
 const productsQuery = {
   queryKey: [CATALOG, "products"],
   queryFn: unwrap(getProduct),
@@ -30,14 +45,15 @@ const productsQuery = {
  * Tải lỗi cũng coi như không có, không chặn việc xem hàng.
  */
 export const useFlashSale = () => {
-  const { data, isPending, dataUpdatedAt } = useQuery({
+  const { data, isPending, dataUpdatedAt, errorUpdatedAt } = useQuery({
     queryKey: [CATALOG, "flash-sale"],
     queryFn: async () => (await getFlashSale()) ?? null,
   });
   return {
     flashSale: data ?? null,
     isLoading: isPending,
-    updatedAt: dataUpdatedAt,
+    /** Lần hỏi server gần nhất, kể cả khi lỗi. */
+    checkedAt: Math.max(dataUpdatedAt, errorUpdatedAt),
   };
 };
 

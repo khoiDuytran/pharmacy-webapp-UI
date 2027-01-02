@@ -7,7 +7,7 @@ import styles from "./ProductDetail.module.scss";
 import Gallery from "./Gallery";
 import PurchaseBox from "./PurchaseBox";
 import hotIcon from "../../assets/images/hot-sale-icon.png";
-import CountDown from "../../components/CountDown";
+import FlashSaleCountDown from "../../components/FlashSaleCountDown";
 import Loading from "../../components/Loading";
 import Price from "../../components/Price";
 import ProductCard from "../../components/ProductCard";
@@ -19,23 +19,15 @@ const cx = classNames.bind(styles);
 const OTHER_COUNT = 5;
 
 function FlashSaleBar({ flashSale }) {
-  const label =
-    flashSale.phase === "upcoming" ? "Bắt đầu sau" : "Kết thúc sau";
   return (
     <div className={cx("flash-sale")}>
       <img src={hotIcon} alt="" />
       <strong>FLASH SALE</strong>
-      {flashSale.countdownTo && (
-        <div className={cx("countdown")}>
-          <span>{label}</span>
-          {/* key: đổi mốc thì đếm lại ngay, không đợi nhịp giây kế tiếp */}
-          <CountDown
-            key={flashSale.countdownTo}
-            small
-            endDate={flashSale.countdownTo}
-          />
-        </div>
-      )}
+      <FlashSaleCountDown
+        small
+        flashSale={flashSale}
+        className={cx("countdown")}
+      />
     </div>
   );
 }

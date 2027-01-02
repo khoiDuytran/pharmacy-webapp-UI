@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { refreshProducts } from "../../../hooks/useCatalog";
 import {
   cancelOrder,
   getMyOrders,
   returnOrder,
 } from "../../../services/orderService";
-import { CATALOG } from "../../../utils/queryClient";
 import { STATUS_AFTER, toOrders } from "./orders";
 
 const QUERY_KEY = ["orders"];
@@ -33,8 +33,7 @@ const useOrders = () => {
         ),
       );
       // Hàng trở lại kho
-      queryClient.invalidateQueries({ queryKey: [CATALOG, "products"] });
-      queryClient.invalidateQueries({ queryKey: ["product"] });
+      refreshProducts(queryClient);
     } finally {
       // Bị từ chối thường là do trạng thái vừa đổi, nên cũng cần tải lại
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });

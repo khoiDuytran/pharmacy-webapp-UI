@@ -22,7 +22,7 @@ import LoginRequired from "../../components/LoginRequired";
 import Price from "../../components/Price";
 import { ToastContext } from "../../contexts/ToastProvider";
 import useAddresses from "../../hooks/useAddresses";
-import { useCatalog } from "../../hooks/useCatalog";
+import { refreshProducts, useCatalog } from "../../hooks/useCatalog";
 import {
   getCheckout,
   PAYMENT_METHOD,
@@ -30,7 +30,6 @@ import {
   PriceChangedError,
 } from "../../services/checkout";
 import { formatPrice } from "../../utils/pricing";
-import { CATALOG } from "../../utils/queryClient";
 import { isLoggedIn } from "../../utils/session";
 
 const cx = classNames.bind(styles);
@@ -108,8 +107,7 @@ function Payment() {
         return; // giữ nút ở trạng thái chờ tới khi rời trang
       }
       // Tồn kho trong cache không còn đúng
-      queryClient.invalidateQueries({ queryKey: [CATALOG, "products"] });
-      queryClient.invalidateQueries({ queryKey: ["product"] });
+      refreshProducts(queryClient);
       navigate("/payment/result", { state: { order }, replace: true });
     } catch (error) {
       if (error instanceof PriceChangedError) {

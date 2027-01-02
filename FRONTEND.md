@@ -35,7 +35,7 @@ services/*Service.js  # 1 file / nhóm API
 layouts/
   DefautLayout/       # Header + Navbar + <main> + Footer + ChatBot  (tên thư mục viết sai chính tả "Defaut")
   components/         # Header, Navbar, Search, Footer, ChatBot, Sidebar, HeroBanner, BannerSlider/Grid, TagsContent, Event, CardContent, BlogContent
-components/           # Component dùng lại: Button, ProductCard, ProductItem, ItemPreview, CountDown, Loading, Logo, Popper, ScrollToTop, GlobalStyle, BlogCard
+components/           # Component dùng lại: Button, ProductCard, ProductItem, ItemPreview, CountDown, FlashSaleCountDown, Loading, Logo, Popper, ScrollToTop, GlobalStyle, BlogCard
 pages/                # Home, Login, Register, Cart, Payment (+PaymentResult), ProductsList, ProductDetail, SuperHotDeal, Location, Profile (Account/Address/Order)
 assets/images/        # Ảnh banner, sản phẩm, manufacturer, logo, payment
 ```
@@ -111,7 +111,8 @@ Không dùng Redux/React Query. Chỉ `useState/useEffect/useCallback/useMemo/us
 - **Search** (`layouts/components/Search`): input → debounce → `searchService` → popup `HeadlessTippy` (`interactive`, `onClickOutside`); nút "Xem kết quả" `navigate('/products?search=..', { state: { searchResult, searchValue } })`. `ProductsList` đọc kết quả từ `location.state`, nên **vào thẳng URL `?search=` mà không qua popup sẽ thiếu dữ liệu** (`[...passedSearchResult]` lỗi).
 - **Lọc/sắp xếp/phân trang phía client** (`ProductsList`): lấy toàn bộ sản phẩm một lần, lọc theo `category` slug, brand (`selectedBrands`), khoảng giá (`lt100`, `100-300`, ...), sắp xếp (`bestseller`, giá tăng/giảm, mới), cắt trang `itemsPerPage = 9`.
 - **Giá, flash sale, tồn kho**: server quyết định tất cả (`salePrice`, `appliedDiscount`, `stock`, `flashSale`). Shop chỉ hiển thị qua `toProduct` (`utils/pricing.js`), không tự tính. `useFlashSaleRefresh` (gắn ở `App`) tải lại giá khi flash sale bắt đầu/kết thúc. Khi đặt hàng, shop gửi `expectedTotal`; server trả 409 kèm tổng mới nếu giá đã đổi.
-- **CountDown**: `setInterval` 1 s tính `h:m:s` còn lại tới `endDate`, dọn timer ở cleanup.
+- **CountDown**: `setInterval` 1 s tính `h:m:s` còn lại tới `endDate`. Flash sale dùng `FlashSaleCountDown` (kèm nhãn bắt đầu/kết thúc).
+- **Tải lại giá và tồn kho**: gọi `refreshProducts` (`hooks/useCatalog.js`), không tự invalidate từng key.
 - **Định dạng tiền**: `formatPrice` → `65.000 ₫`.
 - **Cart**: chọn nhiều item bằng `Set`, trạng thái loading theo từng dòng (`loadingItemId`, `loadingAction`), sửa số lượng trực tiếp (`editingId`, `editQty`); khi "Mua hàng" lưu `selectedProducts` rồi sang `/payment`.
 - **Payment**: nạp địa chỉ (`getAllShippingAddresses`, mặc định `isDefault`), thêm địa chỉ ngay trong trang, `paymentMethod` 1 = COD / 2 = VNPay, `note`. Validate tên (chỉ chữ) & SĐT (chỉ số) bằng regex + debounce; `isSubmitting` khoá nút. Mua ngay → `buyNow`, còn lại → `checkOut`. COD → `navigate('/payment/result', { state })`; VNPay → lưu `billId` rồi redirect sang URL thanh toán backend trả về.
