@@ -47,14 +47,14 @@ function VnpayResult({ params }) {
   const complete = useCallback(async () => {
     setStatus("loading");
     try {
-      const id = await completePayment();
+      const id = await completePayment(params);
       if (id) setBillId(id);
       setStatus("done");
     } catch (error) {
       console.error("Không ghi nhận được thanh toán", error);
       setStatus("error");
     }
-  }, []);
+  }, [params]);
 
   useEffect(() => {
     if (isPaid) complete();

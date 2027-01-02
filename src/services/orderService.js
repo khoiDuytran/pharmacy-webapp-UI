@@ -41,15 +41,3 @@ export const returnOrder = async (id) => {
     throw error;
   }
 };
-
-export const updatePaymentStatus = async (id) => {
-  try {
-    const res = await put(`/bill/${id}/update-payment-status`, null, {
-      params: { paymentStatus: 1 },
-    });
-    return res.data;
-  } catch (error) {
-    console.error(error);
-    throw error;
-  }
-};

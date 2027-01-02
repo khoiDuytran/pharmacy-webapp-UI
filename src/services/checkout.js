@@ -1,10 +1,11 @@
 // Một lượt đặt hàng, từ lúc chọn sản phẩm đến khi hoàn tất.
 // Các trang không tự đọc/ghi storage mà chỉ đi qua các hàm ở đây.
-import { buyNow } from "./paymentService";
-import { updatePaymentStatus } from "./orderService";
+import { buyNow, confirmVnpay } from "./paymentService";
 import { removeProductFromCart } from "./cartService";
 
 const KEY = "checkout";
+
+const PAID = 1;
 
 export const PAYMENT_METHOD = { COD: 1, VNPAY: 2 };
 
@@ -98,16 +99,18 @@ export const placeOrder = async ({
 let completing = null;
 
 /**
- * VNPay báo thành công: ghi nhận thanh toán rồi dọn giỏ. Trả về billId, hoặc
+ * VNPay báo thành công: nhờ server xác nhận rồi dọn giỏ. params: các tham số
+ * vnp_* VNPay gắn vào đường dẫn. Trả về billId, hoặc
  * null nếu không còn đơn nào chờ (ví dụ tải lại trang kết quả).
  * Gọi trùng khi đang chạy thì dùng chung kết quả. Lỗi thì giữ lại để thử lại.
  */
-export const completePayment = () => {
+export const completePayment = (params) => {
   if (!completing) {
     completing = (async () => {
       const checkout = getCheckout();
       if (!checkout?.billId) return null;
-      await updatePaymentStatus(checkout.billId);
+      const { paymentStatus } = await confirmVnpay(params);
+      if (paymentStatus !== PAID) throw new Error("Máy chủ chưa ghi nhận thanh toán");
       await finish(checkout);
       return checkout.billId;
     })().finally(() => {

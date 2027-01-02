@@ -6,12 +6,10 @@ import {
   PriceChangedError,
   startCheckout,
 } from "./checkout";
-import { buyNow } from "./paymentService";
-import { updatePaymentStatus } from "./orderService";
+import { buyNow, confirmVnpay } from "./paymentService";
 import { removeProductFromCart } from "./cartService";
 
-jest.mock("./paymentService", () => ({ buyNow: jest.fn() }));
-jest.mock("./orderService", () => ({ updatePaymentStatus: jest.fn() }));
+jest.mock("./paymentService", () => ({ buyNow: jest.fn(), confirmVnpay: jest.fn() }));
 jest.mock("./cartService", () => ({ removeProductFromCart: jest.fn() }));
 
 const items = [
@@ -19,12 +17,13 @@ const items = [
   { id: "b", quantity: 1 },
 ];
 const cod = { shippingAddressId: "s", paymentMethod: PAYMENT_METHOD.COD, note: "" };
+const signed = new URLSearchParams("vnp_TxnRef=bill&vnp_SecureHash=x");
 const vnpay = { ...cod, paymentMethod: PAYMENT_METHOD.VNPAY };
 
 beforeEach(() => {
   localStorage.clear();
   buyNow.mockReset().mockResolvedValue({ billId: "bill", paymentUrl: "https://vnpay" });
-  updatePaymentStatus.mockReset().mockResolvedValue({});
+  confirmVnpay.mockReset().mockResolvedValue({ paymentStatus: 1 });
   removeProductFromCart.mockReset().mockResolvedValue({});
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -43,7 +42,7 @@ test("mua ngay không đụng tới giỏ, cả COD lẫn VNPay", async () => {
   await placeOrder(cod);
   startCheckout("buyNow", items);
   await placeOrder(vnpay);
-  await completePayment();
+  await completePayment(signed);
   expect(removeProductFromCart).not.toHaveBeenCalled();
 });
 
@@ -51,25 +50,33 @@ test("VNPay: giỏ chỉ được dọn sau khi thanh toán xong", async () => {
   startCheckout("cart", items);
   expect(await placeOrder(vnpay)).toEqual({ paymentUrl: "https://vnpay" });
   expect(removeProductFromCart).not.toHaveBeenCalled();
-  expect(await completePayment()).toBe("bill");
-  expect(updatePaymentStatus).toHaveBeenCalledWith("bill");
+  expect(await completePayment(signed)).toBe("bill");
+  expect(confirmVnpay).toHaveBeenCalledWith(signed);
   expect(removeProductFromCart).toHaveBeenCalledTimes(2);
 });
 
 test("hoàn tất hai lần cùng lúc chỉ chạy một lần; lần sau không làm gì", async () => {
   startCheckout("cart", items);
   await placeOrder(vnpay);
-  await Promise.all([completePayment(), completePayment()]);
-  expect(await completePayment()).toBeNull();
-  expect(updatePaymentStatus).toHaveBeenCalledTimes(1);
+  await Promise.all([completePayment(signed), completePayment(signed)]);
+  expect(await completePayment(signed)).toBeNull();
+  expect(confirmVnpay).toHaveBeenCalledTimes(1);
 });
 
 test("ghi nhận thanh toán lỗi thì giữ lại để thử lại", async () => {
   startCheckout("cart", items);
   await placeOrder(vnpay);
-  updatePaymentStatus.mockRejectedValueOnce(new Error("500"));
-  await expect(completePayment()).rejects.toThrow("500");
-  expect(await completePayment()).toBe("bill");
+  confirmVnpay.mockRejectedValueOnce(new Error("500"));
+  await expect(completePayment(signed)).rejects.toThrow("500");
+  expect(await completePayment(signed)).toBe("bill");
+});
+
+test("server không xác nhận đã trả tiền thì không coi là xong", async () => {
+  startCheckout("cart", items);
+  await placeOrder(vnpay);
+  confirmVnpay.mockResolvedValueOnce({ paymentStatus: 2 });
+  await expect(completePayment(signed)).rejects.toThrow("chưa ghi nhận");
+  expect(removeProductFromCart).not.toHaveBeenCalled();
 });
 
 test("đặt hàng lỗi thì giữ nguyên lựa chọn", async () => {

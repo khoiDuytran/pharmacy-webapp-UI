@@ -79,8 +79,8 @@ Services:
 | userService | `GET /user/profile`, `PUT /user/update-profile`, CRUD `/shipping-address/...` |
 | productService / categoryService / manufactorsService / searchService | Sản phẩm, danh mục, nhà sản xuất, tìm kiếm |
 | cartService | `/shopping-cart/{create,add-product-to,decrease-product-from,remove-product-from,clear,get}-shopping-cart` (dùng query `productId`, `quantity`); `getCartCount` = số key trong `items`, lỗi → 0 |
-| orderService | `GET /bill/my-orders`, `GET /bill/:id`, `PUT /bill/:id/cancel`, `PUT /bill/:id/update-order-status?orderStatus=5` (trả hàng), `update-payment-status?paymentStatus=1` |
-| paymentService | `POST /bill/check-out` (từ giỏ), `POST /bill/buy-now` |
+| orderService | `GET /bill/my-orders`, `GET /bill/:id`, `PUT /bill/:id/cancel`, `PUT /bill/:id/update-order-status?orderStatus=5` (trả hàng) |
+| paymentService | `POST /bill/buy-now`, `GET /payment/vnpay-return` (gửi nguyên các `vnp_*`, server kiểm chữ ký) |
 | eventService / sectionService / tagService | Flash sale, cấu hình section & tag trang chủ |
 | chatbotService | `POST /chat?message=...` + header `X-Session-Id`; `POST /chat/delete-session` |
 
@@ -115,7 +115,7 @@ Không dùng Redux/React Query. Chỉ `useState/useEffect/useCallback/useMemo/us
 - **Định dạng tiền**: `formatPrice` → `65.000 ₫`.
 - **Cart**: chọn nhiều item bằng `Set`, trạng thái loading theo từng dòng (`loadingItemId`, `loadingAction`), sửa số lượng trực tiếp (`editingId`, `editQty`); khi "Mua hàng" lưu `selectedProducts` rồi sang `/payment`.
 - **Payment**: nạp địa chỉ (`getAllShippingAddresses`, mặc định `isDefault`), thêm địa chỉ ngay trong trang, `paymentMethod` 1 = COD / 2 = VNPay, `note`. Validate tên (chỉ chữ) & SĐT (chỉ số) bằng regex + debounce; `isSubmitting` khoá nút. Mua ngay → `buyNow`, còn lại → `checkOut`. COD → `navigate('/payment/result', { state })`; VNPay → lưu `billId` rồi redirect sang URL thanh toán backend trả về.
-- **PaymentResult**: VNPay redirect về kèm `vnp_ResponseCode` (`"00"` = thành công), `vnp_Amount` (÷100), `vnp_BankCode`, `vnp_TransactionNo`. Khi thành công: `updatePaymentStatus(billId)` → `removeProductFromCart` từng sản phẩm đã chọn → dọn storage → phát `cart-updated`.
+- **PaymentResult**: VNPay redirect về kèm `vnp_ResponseCode` (`"00"` = thành công), `vnp_Amount` (÷100), `vnp_BankCode`, `vnp_TransactionNo`. Khi thành công: `confirmVnpay(params)` (shop không tự đánh dấu đã trả tiền) → `removeProductFromCart` từng sản phẩm đã chọn → dọn storage → phát `cart-updated`.
 - **ChatBot**: lưu `messages`, `loading`; Enter gửi, Shift+Enter xuống dòng; tự cuộn xuống cuối bằng `scrollIntoView`; `sessionId` giữ trong `useRef`.
 - **ProductDetail**: gallery ảnh + kính lúp zoom dùng `useRef` + `requestAnimationFrame` để mượt (`magnifierImgRef`, `rafIdRef`).
 - **HeroBanner**: slider tự chạy bằng `setInterval`, `useCallback` cho `next/prev/goTo/resetTimer`.
